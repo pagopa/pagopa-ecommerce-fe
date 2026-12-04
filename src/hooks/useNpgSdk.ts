@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FieldId, FieldStatus } from "models/npgModel";
+import { FieldId, FieldStatus, NpgErrorReason } from "../models/npgModel";
 import { getConfigOrThrow } from "../utils/config/config";
 import createBuildConfig from "../utils/buildConfig";
 
@@ -8,7 +8,7 @@ export type SdkBuild = {
   onReadyForPayment?: () => void;
   onPaymentComplete?: () => void;
   onPaymentRedirect?: (urlRedirect: string) => void;
-  onBuildError: () => void;
+  onBuildError: (reason: NpgErrorReason) => void;
   onAllFieldsLoaded?: () => void;
 };
 
@@ -57,7 +57,7 @@ export const useNpgSdk = ({
         })
       );
     } catch (_e) {
-      onBuildError();
+      onBuildError(NpgErrorReason.SDK_BUILD_ERROR);
     }
   };
 

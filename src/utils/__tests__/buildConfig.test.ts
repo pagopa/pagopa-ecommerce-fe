@@ -2,6 +2,7 @@ import npgHandlerFactory from "../../utils/buildConfig";
 import {
   FieldId,
   FieldStatus,
+  NpgErrorReason,
   NpgEvtData,
   NpgEvtDataErroCode,
   NpgFlowState,
@@ -77,7 +78,7 @@ describe("NPG handler factory", () => {
       errorMessage: "internal",
     };
     handlers.onConfirmError(evt);
-    expect(onBuildError).toHaveBeenCalled();
+    expect(onBuildError).toHaveBeenCalledWith(NpgErrorReason.SDK_CONFIRM_ERROR);
   });
 
   describe("onBuildFlowStateChange", () => {
@@ -104,7 +105,9 @@ describe("NPG handler factory", () => {
 
     it("any other state → onBuildError", () => {
       handlers.onBuildFlowStateChange(evtData, NpgFlowState.GDI_VERIFICATION);
-      expect(onBuildError).toHaveBeenCalled();
+      expect(onBuildError).toHaveBeenCalledWith(
+        NpgErrorReason.SDK_UNEXPECTED_FLOW_STATE
+      );
     });
   });
 });

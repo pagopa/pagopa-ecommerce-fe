@@ -9,9 +9,9 @@ import {
   act,
 } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import * as O from "fp-ts/Option";
+import * as E from "fp-ts/Either";
 import IframeCardForm from "../IframeCardForm";
-import { IdFields } from "../../../../../models/npgModel";
+import { IdFields, NpgErrorReason } from "../../../../../models/npgModel";
 import { npgSessionsFields } from "../../../../../utils/api/methods/paymentMethodHelper";
 
 jest.mock("react-i18next", () => ({
@@ -97,12 +97,15 @@ jest.mock("../../../../../utils/storage/sessionStorage", () => {
   const SessionItems = {
     orderId: "orderId",
     correlationId: "correlationId",
+    rptId: "rptId",
   };
   return {
     SessionItems,
     getSessionItem: (k: string) => memoryStore[k],
     // eslint-disable-next-line functional/immutable-data
     setSessionItem: (k: string, v: string) => (memoryStore[k] = v),
+    // eslint-disable-next-line functional/immutable-data
+    removeSessionItem: (k: string) => delete memoryStore[k],
   };
 });
 
@@ -184,7 +187,7 @@ describe("IframeCardForm", () => {
   });
 
   it("renders the fields and the buttons after npgSessionsFields = Some", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(fullSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(fullSession));
 
     render(<IframeCardForm />);
 
@@ -207,7 +210,7 @@ describe("IframeCardForm", () => {
   });
 
   it("sets orderId/correlationId in session and on submit redirects outcome=0", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(simpleSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
 
     render(<IframeCardForm />);
 
@@ -245,18 +248,41 @@ describe("IframeCardForm", () => {
     });
   });
 
-  it("if npgSessionsFields = None ⇒ onError ⇒ redirect outcome=1", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.none);
+  it("if npgSessionsFields = Left ⇒ onError ⇒ redirect outcome=1 with reason", async () => {
+    (npgSessionsFields as jest.Mock).mockResolvedValue(
+      E.left(NpgErrorReason.SESSION_HTTP_ERROR)
+    );
 
     render(<IframeCardForm />);
 
     await waitFor(() => {
-      expect(window.location.replace).toHaveBeenCalledWith("/done?outcome=1");
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SESSION_HTTP_ERROR"
+      );
     });
   });
 
+  it("on session error does not report a stale correlationId but reports rptId", async () => {
+    memoryStore.correlationId = "stale-corr";
+    memoryStore.orderId = "stale-order";
+    memoryStore.rptId = "77777777777302012387654312384";
+    (npgSessionsFields as jest.Mock).mockResolvedValue(
+      E.left(NpgErrorReason.SESSION_TIMEOUT_OR_NETWORK)
+    );
+
+    render(<IframeCardForm />);
+
+    await waitFor(() => {
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SESSION_TIMEOUT_OR_NETWORK&rptId=77777777777302012387654312384"
+      );
+    });
+    expect(memoryStore.orderId).toBeUndefined();
+    expect(memoryStore.correlationId).toBeUndefined();
+  });
+
   it("onPaymentRedirect of the SDK leads to an error and redirects with outcome=1", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(simpleSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
 
     render(<IframeCardForm />);
 
@@ -271,12 +297,14 @@ describe("IframeCardForm", () => {
     });
 
     await waitFor(() => {
-      expect(window.location.replace).toHaveBeenCalledWith("/done?outcome=1");
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SDK_UNEXPECTED_REDIRECT&correlationId=corr123"
+      );
     });
   });
 
   it("if buildSdk throws an error ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(simpleSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
 
     (buildSdkMock as jest.Mock).mockImplementationOnce(() => {
       throw new Error("build failed");
@@ -285,18 +313,22 @@ describe("IframeCardForm", () => {
     render(<IframeCardForm />);
 
     await waitFor(() => {
-      expect(window.location.replace).toHaveBeenCalledWith("/done?outcome=1");
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SDK_BUILD_ERROR&correlationId=corr123"
+      );
     });
   });
 
   it("if the SDK fails to load or fails SRI ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(simpleSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
     mockSdkState = { sdkReady: false, sdkError: true };
 
     render(<IframeCardForm />);
 
     await waitFor(() => {
-      expect(window.location.replace).toHaveBeenCalledWith("/done?outcome=1");
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SDK_LOAD_ERROR"
+      );
     });
     expect(buildSdkMock).not.toHaveBeenCalled();
   });

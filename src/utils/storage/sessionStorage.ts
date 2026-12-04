@@ -32,6 +32,10 @@ export function setSessionItem(name: SessionItems, item: string) {
   );
 }
 
+export const removeSessionItem = (name: SessionItems) => {
+  sessionStorage.removeItem(name);
+};
+
 export const clearStorage = () => {
   sessionStorage.clear();
 };

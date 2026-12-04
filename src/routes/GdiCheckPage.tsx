@@ -5,7 +5,12 @@ import { ViewOutcomeEnum } from "../utils/api/transactions/types";
 import CheckoutLoader from "../components/CheckoutLoader";
 import PageContainer from "../components/PageContainer";
 import { useNpgSdk } from "../hooks/useNpgSdk";
-import { SessionItems, setSessionItem } from "../utils/storage/sessionStorage";
+import {
+  getSessionItem,
+  SessionItems,
+  setSessionItem,
+} from "../utils/storage/sessionStorage";
+import { NpgErrorReason } from "../models/npgModel";
 import {
   getBase64Fragment,
   getFragments,
@@ -49,11 +54,16 @@ const GdiCheckPage = () => {
   const navigateToOutcome = () => navigate(outcomePath, { replace: true });
 
   // Sdk Callbacks
-  const onBuildError = () => {
+  const onBuildError = (reason: NpgErrorReason) => {
     redirectToClient({
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       transactionId,
       clientId,
+      errorDetails: {
+        reason,
+        correlationId: getSessionItem(SessionItems.correlationId),
+        rptId: getSessionItem(SessionItems.rptId),
+      },
     });
   };
 
