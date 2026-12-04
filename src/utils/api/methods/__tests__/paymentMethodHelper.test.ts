@@ -1,6 +1,6 @@
 import * as E from "fp-ts/Either";
-import * as O from "fp-ts/Option";
 import { npgSessionsFields } from "../paymentMethodHelper";
+import { NpgErrorReason } from "../../../../models/npgModel";
 import { CreateSessionResponse } from "../../../../../generated/definitions/payment-ecommerce-v1/CreateSessionResponse";
 
 jest.mock("../../client", () => ({
@@ -67,8 +67,7 @@ describe("npgSessionsFields", () => {
 
     const res = await npgSessionsFields();
 
-    expect(O.isSome(res)).toBe(true);
-    expect(O.getOrElse(() => ({} as any))(res)).toEqual(payload);
+    expect(res).toEqual(E.right(payload));
 
     expect(createSessionWebview).toHaveBeenCalledWith({
       eCommerceSessionToken: "token-123",
@@ -77,7 +76,7 @@ describe("npgSessionsFields", () => {
     });
   });
 
-  test("returns None when Right(status !== 200)", async () => {
+  test("returns Left(SESSION_HTTP_ERROR) when Right(status !== 200)", async () => {
     setSS();
 
     createSessionWebview.mockResolvedValue(
@@ -85,25 +84,25 @@ describe("npgSessionsFields", () => {
     );
 
     const res = await npgSessionsFields();
-    expect(O.isNone(res)).toBe(true);
+    expect(res).toEqual(E.left(NpgErrorReason.SESSION_HTTP_ERROR));
   });
 
-  test("returns None when Left (typed error)", async () => {
+  test("returns Left(SESSION_DECODE_ERROR) when Left (typed error)", async () => {
     setSS();
 
     createSessionWebview.mockResolvedValue(mkLeft(new Error("decode error")));
 
     const res = await npgSessionsFields();
-    expect(O.isNone(res)).toBe(true);
+    expect(res).toEqual(E.left(NpgErrorReason.SESSION_DECODE_ERROR));
   });
 
-  test("returns None when Promise.reject", async () => {
+  test("returns Left(SESSION_TIMEOUT_OR_NETWORK) when Promise.reject", async () => {
     setSS();
 
     createSessionWebview.mockRejectedValue(new Error("network down"));
 
     const res = await npgSessionsFields();
-    expect(O.isNone(res)).toBe(true);
+    expect(res).toEqual(E.left(NpgErrorReason.SESSION_TIMEOUT_OR_NETWORK));
   });
 
   test("use empty strings if absent in sessionStorage (Right 200)", async () => {
@@ -117,7 +116,7 @@ describe("npgSessionsFields", () => {
 
     const res = await npgSessionsFields();
 
-    expect(O.isSome(res)).toBe(true);
+    expect(E.isRight(res)).toBe(true);
     expect(createSessionWebview).toHaveBeenCalledWith({
       eCommerceSessionToken: "",
       "x-client-id": "",

@@ -1,11 +1,12 @@
 import { Box } from "@mui/material";
-import * as O from "fp-ts/Option";
+import * as E from "fp-ts/Either";
 import { pipe } from "fp-ts/function";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { getConfigOrThrow } from "../../../../utils/config/config";
 import {
   getSessionItem,
+  removeSessionItem,
   SessionItems,
   setSessionItem,
 } from "../../../../utils/storage/sessionStorage";
@@ -14,6 +15,8 @@ import { clearNavigationEvents } from "../../../../utils/eventListeners";
 import { FormButtons } from "../../../../components/FormButtons/FormButtons";
 import { useNpgSdk } from "../../../../hooks/useNpgSdk";
 import { npgSessionsFields } from "../../../../utils/api/methods/paymentMethodHelper";
+import { NpgErrorReason } from "../../../../models/npgModel";
+import { buildCardDataKoUrl } from "../../../../utils/urlUtilities";
 import type { FieldId, FieldStatus, FormStatus } from "./types";
 import { IdFields } from "./types";
 import { IframeCardField } from "./IframeCardField";
@@ -50,14 +53,24 @@ export default function IframeCardForm() {
   const { ECOMMERCE_IO_CARD_DATA_CLIENT_REDIRECT_OUTCOME_PATH } =
     getConfigOrThrow();
 
-  const onError = React.useCallback(() => {
-    // eslint-disable-next-line no-console
-    console.log("executing on error ");
-    setLoading(false);
-    window.location.replace(
-      `${ECOMMERCE_IO_CARD_DATA_CLIENT_REDIRECT_OUTCOME_PATH}?outcome=1`
-    );
-  }, [ECOMMERCE_IO_CARD_DATA_CLIENT_REDIRECT_OUTCOME_PATH]);
+  const onError = React.useCallback(
+    (reason: NpgErrorReason) => {
+      // eslint-disable-next-line no-console
+      console.log(`executing on error, reason: ${reason}`);
+      setLoading(false);
+      window.location.replace(
+        buildCardDataKoUrl(
+          ECOMMERCE_IO_CARD_DATA_CLIENT_REDIRECT_OUTCOME_PATH,
+          {
+            reason,
+            correlationId: getSessionItem(SessionItems.correlationId),
+            rptId: getSessionItem(SessionItems.rptId),
+          }
+        )
+      );
+    },
+    [ECOMMERCE_IO_CARD_DATA_CLIENT_REDIRECT_OUTCOME_PATH]
+  );
 
   const onSuccess = React.useCallback(
     (orderId: string, correlationId: string) => {
@@ -77,7 +90,7 @@ export default function IframeCardForm() {
     } else {
       // eslint-disable-next-line no-console
       console.log(`Order id or correlation id null not valid`);
-      onError();
+      onError(NpgErrorReason.MISSING_ORDER_DATA);
     }
   }, [onError, onSuccess]);
 
@@ -87,14 +100,15 @@ export default function IframeCardForm() {
       console.log(
         "Unexpected NPG onPaymentRedirect (REDIRECT_TO_EXTERNAL_DOMAIN) callback received!"
       );
-      onError();
+      onError(NpgErrorReason.SDK_UNEXPECTED_REDIRECT);
     },
     [onError]
   );
 
-  const onBuildError = React.useCallback(() => {
-    onError();
-  }, [onError]);
+  const onBuildError = React.useCallback(
+    (reason: NpgErrorReason) => onError(reason),
+    [onError]
+  );
 
   const onChange = React.useCallback((id: FieldId, status: FieldStatus) => {
     if (Object.keys(IdFields).includes(id)) {
@@ -123,6 +137,8 @@ export default function IframeCardForm() {
     // eslint-disable-next-line functional/no-let
     let mounted = true;
     if (!form) {
+      removeSessionItem(SessionItems.orderId);
+      removeSessionItem(SessionItems.correlationId);
       setLoading(true);
       void (async () => {
         const res = await npgSessionsFields();
@@ -131,7 +147,7 @@ export default function IframeCardForm() {
         }
         pipe(
           res,
-          O.match(onError, (npgSessionFields: CreateSessionResponse) => {
+          E.match(onError, (npgSessionFields: CreateSessionResponse) => {
             setSessionItem(SessionItems.orderId, npgSessionFields.orderId);
             setSessionItem(
               SessionItems.correlationId,
@@ -162,7 +178,7 @@ export default function IframeCardForm() {
       // eslint-disable-next-line functional/immutable-data
       buildRef.current = instance;
     } catch (e) {
-      onBuildError();
+      onBuildError(NpgErrorReason.SDK_BUILD_ERROR);
     }
   }, [sdkReady, form, buildSdk, onBuildError]);
 
@@ -172,10 +188,10 @@ export default function IframeCardForm() {
       if (buildRef.current?.confirmData) {
         buildRef.current.confirmData(() => setLoading(true));
       } else {
-        onBuildError();
+        onBuildError(NpgErrorReason.SDK_BUILD_ERROR);
       }
     } catch (_e) {
-      onBuildError();
+      onBuildError(NpgErrorReason.SDK_CONFIRM_ERROR);
     }
   };
 
