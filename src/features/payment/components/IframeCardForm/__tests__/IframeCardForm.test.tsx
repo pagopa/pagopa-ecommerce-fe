@@ -320,13 +320,15 @@ describe("IframeCardForm", () => {
   });
 
   it("if the SDK fails to load or fails SRI ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
-    (npgSessionsFields as jest.Mock).mockResolvedValue(O.some(simpleSession));
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
     mockSdkState = { sdkReady: false, sdkError: true };
 
     render(<IframeCardForm />);
 
     await waitFor(() => {
-      expect(window.location.replace).toHaveBeenCalledWith("/done?outcome=1");
+      expect(window.location.replace).toHaveBeenCalledWith(
+        "/done?outcome=1&reason=SDK_LOAD_ERROR"
+      );
     });
     expect(buildSdkMock).not.toHaveBeenCalled();
   });

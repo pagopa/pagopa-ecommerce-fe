@@ -186,7 +186,7 @@ export default function IframeCardForm() {
   // would wait for `sdkReady` forever.
   React.useEffect(() => {
     if (sdkError) {
-      onBuildError();
+      onBuildError(NpgErrorReason.SDK_LOAD_ERROR);
     }
   }, [sdkError, onBuildError]);
 
