@@ -361,15 +361,25 @@ describe("IframeCardForm", () => {
     });
   });
 
-  it("if the SDK fails to load or fails SRI ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
+  it("if the SDK fails to load or fails SRI ⇒ hook calls onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
     (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
     mockSdkState = { sdkReady: false, sdkError: true };
 
     render(<IframeCardForm />);
 
     await waitFor(() => {
+      expect(memoryStore.correlationId).toBe("corr123");
+    });
+    // the component does not watch sdkError: the hook reports it via onBuildError
+    expect(window.location.replace).not.toHaveBeenCalled();
+
+    act(() => {
+      capturedCfg.onBuildError(ErrorReason.SDK_LOAD_ERROR);
+    });
+
+    await waitFor(() => {
       expect(window.location.replace).toHaveBeenCalledWith(
-        "/done?outcome=1&reason=SDK_LOAD_ERROR"
+        "/done?outcome=1&reason=SDK_LOAD_ERROR&correlationId=corr123"
       );
     });
     expect(buildSdkMock).not.toHaveBeenCalled();

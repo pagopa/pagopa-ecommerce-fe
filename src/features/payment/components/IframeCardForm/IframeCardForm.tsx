@@ -132,7 +132,7 @@ export default function IframeCardForm() {
     setIsAllFieldsLoaded(true);
   }, []);
 
-  const { sdkReady, sdkError, buildSdk } = useNpgSdk({
+  const { sdkReady, buildSdk } = useNpgSdk({
     onChange,
     onReadyForPayment,
     onPaymentRedirect,
@@ -188,14 +188,6 @@ export default function IframeCardForm() {
       onBuildError(ErrorReason.SDK_BUILD_ERROR);
     }
   }, [sdkReady, form, buildSdk, onBuildError]);
-
-  // Without the SDK no Build exists to call onBuildError: otherwise the form
-  // would wait for `sdkReady` forever.
-  React.useEffect(() => {
-    if (sdkError) {
-      onBuildError(ErrorReason.SDK_LOAD_ERROR);
-    }
-  }, [sdkError, onBuildError]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
