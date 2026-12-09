@@ -36,17 +36,14 @@ jest.mock("../../utils/urlUtilities", () => ({
 
 const mockSetSessionItem = jest.fn();
 const mockGetSessionItem = jest.fn();
-const mockRemoveSessionItem = jest.fn();
 jest.mock("../../utils/storage/sessionStorage", () => ({
   SessionItems: {
     sessionToken: "sessionToken",
     correlationId: "correlationId",
     rptId: "rptId",
-    errorReason: "errorReason",
   },
   setSessionItem: mockSetSessionItem,
   getSessionItem: mockGetSessionItem,
-  removeSessionItem: mockRemoveSessionItem,
 }));
 
 const buildSdk = jest.fn();
@@ -78,46 +75,6 @@ describe("GdiCheckPage", () => {
       .mockReturnValue({ buildSdk, sdkReady: true });
 
     render(<GdiCheckPage />);
-
-    act(() => {
-      jest.advanceTimersByTime(100);
-    });
-
-    const expectedPath = `/${EcommerceRoutes.ESITO}#${ROUTE_FRAGMENT.CLIENT_ID}=IO&${ROUTE_FRAGMENT.TRANSACTION_ID}=tx123`;
-    expect(mockNavigate).toHaveBeenCalledWith(expectedPath, { replace: true });
-
-    jest.useRealTimers();
-  });
-
-  it("on mount removes an error reason left by a previous attempt", () => {
-    jest
-      .spyOn(require("../../hooks/useNpgSdk"), "useNpgSdk")
-      .mockReturnValue({ buildSdk, sdkReady: false, sdkError: false });
-
-    render(<GdiCheckPage />);
-
-    expect(mockRemoveSessionItem).toHaveBeenCalledWith("errorReason");
-    expect(mockSetSessionItem).not.toHaveBeenCalledWith(
-      "errorReason",
-      expect.anything()
-    );
-  });
-
-  it("if the SDK fails to load stores SDK_LOAD_ERROR and still navigates to outcome on timeout", () => {
-    jest.useFakeTimers();
-    jest
-      .spyOn(require("../../hooks/useNpgSdk"), "useNpgSdk")
-      .mockReturnValue({ buildSdk, sdkReady: false, sdkError: true });
-
-    render(<GdiCheckPage />);
-
-    expect(mockSetSessionItem).toHaveBeenCalledWith(
-      "errorReason",
-      ErrorReason.SDK_LOAD_ERROR
-    );
-    expect(buildSdk).not.toHaveBeenCalled();
-    expect(redirectToClient).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
 
     act(() => {
       jest.advanceTimersByTime(100);

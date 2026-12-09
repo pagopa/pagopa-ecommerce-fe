@@ -7,7 +7,6 @@ import PageContainer from "../components/PageContainer";
 import { useNpgSdk } from "../hooks/useNpgSdk";
 import {
   getSessionItem,
-  removeSessionItem,
   SessionItems,
   setSessionItem,
 } from "../utils/storage/sessionStorage";
@@ -73,7 +72,7 @@ const GdiCheckPage = () => {
   };
 
   // Npg sdk loading
-  const { buildSdk, sdkReady, sdkError } = useNpgSdk({
+  const { buildSdk, sdkReady } = useNpgSdk({
     onPaymentComplete: navigateToOutcome,
     onBuildError,
     onPaymentRedirect,
@@ -94,19 +93,8 @@ const GdiCheckPage = () => {
     }
   }, [clientId, sdkReady, decodedGdiIframeUrl, transactionId, sessionToken]);
 
-  // SDK not loaded (hash, load or SRI error): onBuildError is never called.
-  // Keep the flow unchanged (outcome page on timeout, the GDI iframe can still
-  // complete) and only store the reason, so a KO outcome can report it
-  useEffect(() => {
-    if (sdkError) {
-      setSessionItem(SessionItems.errorReason, ErrorReason.SDK_LOAD_ERROR);
-    }
-  }, [sdkError]);
-
   // Navigate to outcome on timeout
   useEffect(() => {
-    // drop a reason left by a previous attempt
-    removeSessionItem(SessionItems.errorReason);
     const timeoutId = setTimeout(navigateToOutcome, gdiCheckTimeout);
 
     return () => {

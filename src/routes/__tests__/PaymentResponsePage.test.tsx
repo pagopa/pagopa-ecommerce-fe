@@ -39,10 +39,8 @@ jest.mock("../../utils/storage/sessionStorage", () => ({
     sessionToken: "sessionToken",
     correlationId: "correlationId",
     rptId: "rptId",
-    errorReason: "errorReason",
   },
   getSessionItem: jest.fn(),
-  removeSessionItem: jest.fn(),
 }));
 
 const mockIOGet = jest.fn();
@@ -315,9 +313,6 @@ describe("PaymentResponsePage", () => {
       transactionId: "tx1",
       sessionToken: "tok1",
     });
-    (
-      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
-    ).mockReturnValue(undefined);
     mockIOGet.mockResolvedValue(E.right({ outcome: 2 }));
 
     render(<PaymentResponsePage />);
@@ -328,65 +323,6 @@ describe("PaymentResponsePage", () => {
       ViewOutcomeEnum.AUTH_ERROR
     );
     expect(mockRedirect.mock.calls[0][0].errorDetails).toBeUndefined();
-  });
-
-  it("adds the reason stored by a previous page when the backend outcome is KO, and removes it", async () => {
-    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
-      clientId: "IO",
-      transactionId: "tx1",
-      sessionToken: "tok1",
-    });
-    const sessionStorageMock = require("../../utils/storage/sessionStorage");
-    (sessionStorageMock.getSessionItem as jest.Mock).mockImplementation(
-      (key: string) =>
-        ({
-          errorReason: ErrorReason.SDK_LOAD_ERROR,
-          correlationId: "corr-1",
-          rptId: "rpt-1",
-        }[key])
-    );
-    mockIOGet.mockResolvedValue(E.right({ outcome: 1 }));
-
-    render(<PaymentResponsePage />);
-    await act(async () => {});
-
-    expect(mockRedirect).toHaveBeenCalledWith({
-      clientId: "IO",
-      transactionId: "tx1",
-      outcome: ViewOutcomeEnum.GENERIC_ERROR,
-      errorDetails: {
-        reason: ErrorReason.SDK_LOAD_ERROR,
-        correlationId: "corr-1",
-        rptId: "rpt-1",
-      },
-    });
-    expect(sessionStorageMock.removeSessionItem).toHaveBeenCalledWith(
-      "errorReason"
-    );
-  });
-
-  it("ignores (and removes) the stored reason when the backend outcome is SUCCESS", async () => {
-    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
-      clientId: "IO",
-      transactionId: "tx1",
-      sessionToken: "tok1",
-    });
-    const sessionStorageMock = require("../../utils/storage/sessionStorage");
-    (sessionStorageMock.getSessionItem as jest.Mock).mockImplementation(
-      (key: string) =>
-        key === "errorReason" ? ErrorReason.SDK_LOAD_ERROR : undefined
-    );
-    mockIOGet.mockResolvedValue(E.right({ outcome: 0 }));
-
-    render(<PaymentResponsePage />);
-    await act(async () => {});
-
-    expect(mockRedirect).toHaveBeenCalledTimes(1);
-    expect(mockRedirect.mock.calls[0][0].outcome).toBe(ViewOutcomeEnum.SUCCESS);
-    expect(mockRedirect.mock.calls[0][0].errorDetails).toBeUndefined();
-    expect(sessionStorageMock.removeSessionItem).toHaveBeenCalledWith(
-      "errorReason"
-    );
   });
 
   it("keeps errorDetails on the second redirect done by the continue to IO button", async () => {
