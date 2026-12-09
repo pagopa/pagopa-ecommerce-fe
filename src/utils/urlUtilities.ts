@@ -106,27 +106,46 @@ export function getFragmentsOrSessionStorageValue(
   );
 }
 
+export interface OutcomeErrorDetails {
+  reason: string;
+  correlationId?: string;
+  rptId?: string;
+}
+
+const errorDetailsToParam = (details?: OutcomeErrorDetails): string => {
+  if (!details) {
+    return "";
+  }
+  const qp = new URLSearchParams();
+  Object.entries(details).forEach(([k, v]) => v && qp.append(k, v));
+  const serialized = qp.toString();
+  return serialized ? `&${serialized}` : "";
+};
+
 export const redirectToClient = ({
   transactionId,
   outcome,
   totalAmount,
   fees,
   clientId,
+  errorDetails,
 }: {
   transactionId?: string;
   totalAmount?: AmountEuroCents;
   fees?: AmountEuroCents;
   outcome: ViewOutcomeEnum;
   clientId: string;
+  errorDetails?: OutcomeErrorDetails;
 }) => {
   const now = new Date().getTime();
+  const details = errorDetailsToParam(errorDetails);
   switch (clientId) {
     case CLIENT_TYPE.IO:
       return window.location.replace(
         `${IO_CLIENT_REDIRECT_PATH}${
           transactionId
-            ? `/${transactionId}/outcomes?outcome=${outcome}`
-            : `/outcomes?outcome=${outcome}`
+            ? `/${transactionId}/outcomes?outcome=${outcome}${details}`
+            : `/outcomes?outcome=${outcome}${details}`
         }`
       );
     case CLIENT_TYPE.CHECKOUT:
@@ -136,18 +155,18 @@ export const redirectToClient = ({
         O.fold(
           () =>
             window.location.replace(
-              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#transactionId=${transactionId}&outcome=${outcome}`
+              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#transactionId=${transactionId}&outcome=${outcome}`
             ),
           () =>
             window.location.replace(
-              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#transactionId=${transactionId}&outcome=${outcome}&totalAmount=${totalAmount}&fees=${fees}`
+              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#transactionId=${transactionId}&outcome=${outcome}&totalAmount=${totalAmount}&fees=${fees}`
             )
         )
       );
     // eslint-disable-next-line sonarjs/no-duplicated-branches
     default:
       return window.location.replace(
-        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#outcome=${outcome}`
+        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#outcome=${outcome}`
       );
   }
 };
@@ -161,3 +180,8 @@ export interface WalletContextualOnboardOutcomeParams {
 }
 
 export const getRootPath = (): string => `/`;
+
+export const buildCardDataKoUrl = (
+  basePath: string,
+  details: OutcomeErrorDetails
+): string => `${basePath}?outcome=1${errorDetailsToParam(details)}`;

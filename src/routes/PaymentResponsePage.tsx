@@ -1,4 +1,4 @@
-import * as O from "fp-ts/Option";
+import * as E from "fp-ts/Either";
 import { pipe } from "fp-ts/function";
 import React, { useEffect } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
@@ -9,10 +9,12 @@ import {
   ecommerceCHECKOUTGetTransactionOutcomeInfo,
 } from "../utils/api/transactions/getTransactionInfo";
 import { ViewOutcomeEnum } from "../utils/api/transactions/types";
+import { ErrorReason, getMissingParamsReason } from "../models/errorReason";
 import PageContainer from "../components/PageContainer";
-import { SessionItems } from "../utils/storage/sessionStorage";
+import { getSessionItem, SessionItems } from "../utils/storage/sessionStorage";
 import {
   getFragmentsOrSessionStorageValue,
+  OutcomeErrorDetails,
   redirectToClient,
 } from "../utils/urlUtilities";
 import { getConfigOrThrow } from "../utils/config/config";
@@ -36,9 +38,19 @@ export default function PaymentResponsePage() {
 
   const [outcomeState, setOutcomeState] =
     React.useState<ViewOutcomeEnum | null>(null);
+
+  const errorDetailsRef = React.useRef<OutcomeErrorDetails | undefined>(
+    undefined
+  );
   const config = getConfigOrThrow();
 
-  const redirectWithError = () => {
+  const redirectWithError = (reason: string) => {
+    // eslint-disable-next-line functional/immutable-data
+    errorDetailsRef.current = {
+      reason,
+      correlationId: getSessionItem(SessionItems.correlationId),
+      rptId: getSessionItem(SessionItems.rptId),
+    };
     performRedirectToTouchpoint(ViewOutcomeEnum.GENERIC_ERROR);
   };
 
@@ -50,7 +62,14 @@ export default function PaymentResponsePage() {
     pollingConfig.counter.reset();
     // if not present new outcome use old one
     const outcome = newOutcome || outcomeState || ViewOutcomeEnum.GENERIC_ERROR;
-    redirectToClient({ transactionId, outcome, clientId, totalAmount, fees });
+    redirectToClient({
+      transactionId,
+      outcome,
+      clientId,
+      totalAmount,
+      fees,
+      errorDetails: errorDetailsRef.current,
+    });
     // if is new outcome, update state after timeout
     if (newOutcome) {
       setTimeout(
@@ -61,7 +80,7 @@ export default function PaymentResponsePage() {
   };
 
   const getTransactionOutcome = (token: string) => {
-    const manageResp = O.match(redirectWithError, (transactionInfo) => {
+    const manageResp = E.match(redirectWithError, (transactionInfo) => {
       const outcomeInfo = transactionInfo as TransactionOutcomeInfo;
       performRedirectToTouchpoint(
         outcomeInfo.outcome.toString() as ViewOutcomeEnum,
@@ -86,18 +105,25 @@ export default function PaymentResponsePage() {
           manageResp
         );
       }
-      redirectWithError();
+      redirectWithError(ErrorReason.UNKNOWN_CLIENT_ID);
     })();
   };
 
   useEffect(() => {
     const maxRetriesReached =
       pollingConfig.counter.getValue() >= pollingConfig.retries - 1;
-    const token = sessionToken;
-    if (!maxRetriesReached && token && clientId && transactionId) {
-      return getTransactionOutcome(token);
+    if (maxRetriesReached) {
+      return redirectWithError(ErrorReason.MAX_RETRIES_REACHED);
     }
-    redirectWithError();
+    const missingParamsReason = getMissingParamsReason([
+      [sessionToken, ErrorReason.MISSING_SESSION_TOKEN],
+      [clientId, ErrorReason.MISSING_CLIENT_ID],
+      [transactionId, ErrorReason.MISSING_TRANSACTION_ID],
+    ]);
+    if (missingParamsReason) {
+      return redirectWithError(missingParamsReason);
+    }
+    getTransactionOutcome(sessionToken);
   }, [clientId, transactionId, sessionToken]);
 
   return (

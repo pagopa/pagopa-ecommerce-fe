@@ -39,6 +39,7 @@ import {
   getFragments,
   redirectToClient,
   getFragmentsOrSessionStorageValue,
+  buildCardDataKoUrl,
 } from "../urlUtilities";
 import { ViewOutcomeEnum } from "../api/transactions/types";
 import { AmountEuroCents } from "../../../generated/definitions/payment-ecommerce-webview-v1/AmountEuroCents";
@@ -201,6 +202,126 @@ describe("redirectToClient", () => {
     expect(mockLocation.replace).toHaveBeenCalledWith(
       "/co?t=9999#outcome=" + ViewOutcomeEnum.TIMEOUT
     );
+  });
+
+  describe("with errorDetails", () => {
+    const errorDetails = {
+      reason: "OUTCOME_HTTP_ERROR",
+      correlationId: "corr-1",
+      rptId: "77777777777302012387654312384",
+    };
+    const serializedDetails =
+      "&reason=OUTCOME_HTTP_ERROR&correlationId=corr-1&rptId=77777777777302012387654312384";
+
+    it("appends error details to IO query string (with transactionId)", () => {
+      redirectToClient({
+        clientId: "IO",
+        transactionId: "tx1",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/io/tx1/outcomes?outcome=1" + serializedDetails
+      );
+    });
+
+    it("appends error details to IO query string (without transactionId)", () => {
+      redirectToClient({
+        clientId: "IO",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/io/outcomes?outcome=1" + serializedDetails
+      );
+    });
+
+    it("appends error details to CHECKOUT query string, not to the fragment (without totalAmount)", () => {
+      jest.spyOn(Date.prototype, "getTime").mockReturnValue(1111);
+      redirectToClient({
+        clientId: "CHECKOUT",
+        transactionId: "tx2",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/co?t=1111" + serializedDetails + "#transactionId=tx2&outcome=1"
+      );
+    });
+
+    it("appends error details to CHECKOUT query string, not to the fragment (with totalAmount)", () => {
+      jest.spyOn(Date.prototype, "getTime").mockReturnValue(2222);
+      redirectToClient({
+        clientId: "CHECKOUT",
+        transactionId: "tx3",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        totalAmount: 100 as AmountEuroCents,
+        fees: 15 as AmountEuroCents,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/co?t=2222" +
+          serializedDetails +
+          "#transactionId=tx3&outcome=1&totalAmount=100&fees=15"
+      );
+    });
+
+    it("appends error details to default client query string, not to the fragment", () => {
+      jest.spyOn(Date.prototype, "getTime").mockReturnValue(3333);
+      redirectToClient({
+        clientId: "UNKNOWN",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/co?t=3333" + serializedDetails + "#outcome=1"
+      );
+    });
+
+    it("skips undefined correlationId/rptId and never duplicates outcome", () => {
+      redirectToClient({
+        clientId: "IO",
+        transactionId: "tx4",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails: { reason: "MISSING_PARAMS" },
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/io/tx4/outcomes?outcome=1&reason=MISSING_PARAMS"
+      );
+    });
+  });
+});
+
+describe("buildCardDataKoUrl", () => {
+  it("builds the KO url with reason, correlationId and rptId", () => {
+    expect(
+      buildCardDataKoUrl("/done", {
+        reason: "SDK_BUILD_ERROR",
+        correlationId: "corr-1",
+        rptId: "77777777777302012387654312384",
+      })
+    ).toEqual(
+      "/done?outcome=1&reason=SDK_BUILD_ERROR&correlationId=corr-1&rptId=77777777777302012387654312384"
+    );
+  });
+
+  it("omits optional params when undefined or empty", () => {
+    expect(
+      buildCardDataKoUrl("/done", {
+        reason: "SESSION_HTTP_ERROR",
+        correlationId: undefined,
+        rptId: "",
+      })
+    ).toEqual("/done?outcome=1&reason=SESSION_HTTP_ERROR");
+  });
+
+  it("encodes param values", () => {
+    expect(
+      buildCardDataKoUrl("/done", {
+        reason: "A B&C",
+        correlationId: "x=y",
+      })
+    ).toEqual("/done?outcome=1&reason=A+B%26C&correlationId=x%3Dy");
   });
 });
 

@@ -35,9 +35,15 @@ jest.mock("../../utils/urlUtilities", () => ({
 }));
 
 const mockSetSessionItem = jest.fn();
+const mockGetSessionItem = jest.fn();
 jest.mock("../../utils/storage/sessionStorage", () => ({
-  SessionItems: { sessionToken: "sessionToken" },
+  SessionItems: {
+    sessionToken: "sessionToken",
+    correlationId: "correlationId",
+    rptId: "rptId",
+  },
   setSessionItem: mockSetSessionItem,
+  getSessionItem: mockGetSessionItem,
 }));
 
 const buildSdk = jest.fn();
@@ -53,6 +59,9 @@ import {
   EcommerceRoutes,
   ROUTE_FRAGMENT,
 } from "../../routes/models/routeModel";
+import { ErrorReason } from "../../models/errorReason";
+import { ViewOutcomeEnum } from "../../utils/api/transactions/types";
+import { redirectToClient } from "../../utils/urlUtilities";
 
 describe("GdiCheckPage", () => {
   beforeEach(() => {
@@ -75,5 +84,36 @@ describe("GdiCheckPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith(expectedPath, { replace: true });
 
     jest.useRealTimers();
+  });
+
+  it("on NPG build error redirects to client with GENERIC_ERROR and error details", () => {
+    // eslint-disable-next-line functional/no-let
+    let capturedCfg: any;
+    jest
+      .spyOn(require("../../hooks/useNpgSdk"), "useNpgSdk")
+      .mockImplementation((cfg: any) => {
+        capturedCfg = cfg;
+        return { buildSdk, sdkReady: false };
+      });
+    mockGetSessionItem.mockImplementation((key: string) =>
+      key === "correlationId" ? "corr-1" : key === "rptId" ? "rpt-1" : undefined
+    );
+
+    render(<GdiCheckPage />);
+
+    act(() => {
+      capturedCfg.onBuildError(ErrorReason.SDK_CONFIRM_ERROR);
+    });
+
+    expect(redirectToClient).toHaveBeenCalledWith({
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      transactionId: "tx123",
+      clientId: "IO",
+      errorDetails: {
+        reason: ErrorReason.SDK_CONFIRM_ERROR,
+        correlationId: "corr-1",
+        rptId: "rpt-1",
+      },
+    });
   });
 });

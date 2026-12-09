@@ -11,7 +11,8 @@
  * Tests for the two-mode NPG SDK loader in useNpgSdk.
  *
  * SRI mode (integrity URL set): fetch the hash, load with `integrity` +
- * `crossorigin="anonymous"`, fail closed on any error (`sdkError` set). Legacy
+ * `crossorigin="anonymous"`, fail closed on any error (`sdkError` set and
+ * onBuildError(SDK_LOAD_ERROR) called). Legacy
  * mode (integrity URL empty or absent): load the SDK without integrity and
  * never fetch.
  * `functional/*` is disabled because the suite stubs the global `fetch`, spies
@@ -20,6 +21,7 @@
 import React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useNpgSdk } from "../useNpgSdk";
+import { ErrorReason } from "../../models/errorReason";
 
 const SDK_URL = "https://assets.cdn.platform.pagopa.it/npg-uat/hfsdk.js";
 const INTEGRITY_URL =
@@ -60,6 +62,7 @@ describe("useNpgSdk loader (SRI)", () => {
 
   beforeEach(() => {
     errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    hookArgs.onBuildError.mockClear();
   });
 
   afterEach(() => {
@@ -83,6 +86,7 @@ describe("useNpgSdk loader (SRI)", () => {
     expect(script?.getAttribute("src")).toBe(SDK_URL);
     expect(script?.getAttribute("integrity")).toBe("sha384-abc123");
     expect(script?.getAttribute("crossorigin")).toBe("anonymous");
+    expect(hookArgs.onBuildError).not.toHaveBeenCalled();
   });
 
   it("flags sdkError when the SDK script fails to load or fails SRI validation", async () => {
@@ -100,6 +104,10 @@ describe("useNpgSdk loader (SRI)", () => {
 
     expect(result.current.sdkReady).toBe(false);
     expect(result.current.sdkError).toBe(true);
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+    expect(hookArgs.onBuildError).toHaveBeenCalledWith(
+      ErrorReason.SDK_LOAD_ERROR
+    );
   });
 
   it("does not load the SDK when the integrity endpoint returns a non-OK response", async () => {
@@ -114,6 +122,10 @@ describe("useNpgSdk loader (SRI)", () => {
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
     expect(getNpgScript()).toBeNull();
     expect(result.current.sdkError).toBe(true);
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+    expect(hookArgs.onBuildError).toHaveBeenCalledWith(
+      ErrorReason.SDK_LOAD_ERROR
+    );
   });
 
   it("does not load the SDK when the integrity fetch rejects", async () => {
@@ -124,6 +136,10 @@ describe("useNpgSdk loader (SRI)", () => {
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
     expect(getNpgScript()).toBeNull();
     expect(result.current.sdkError).toBe(true);
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+    expect(hookArgs.onBuildError).toHaveBeenCalledWith(
+      ErrorReason.SDK_LOAD_ERROR
+    );
   });
 
   it("does not load the SDK when the integrity hash is missing from the response", async () => {
@@ -137,6 +153,10 @@ describe("useNpgSdk loader (SRI)", () => {
     await waitFor(() => expect(errorSpy).toHaveBeenCalled());
     expect(getNpgScript()).toBeNull();
     expect(result.current.sdkError).toBe(true);
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+    expect(hookArgs.onBuildError).toHaveBeenCalledWith(
+      ErrorReason.SDK_LOAD_ERROR
+    );
   });
 
   it.each([
@@ -193,5 +213,56 @@ describe("useNpgSdk loader (SRI)", () => {
 
     expect(result.current.sdkReady).toBe(false);
     expect(result.current.sdkError).toBe(true);
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+    expect(hookArgs.onBuildError).toHaveBeenCalledWith(
+      ErrorReason.SDK_LOAD_ERROR
+    );
+  });
+
+  it("reports SDK_LOAD_ERROR only once under StrictMode", async () => {
+    (global as any).fetch = jest.fn().mockRejectedValue(new Error("network"));
+
+    renderHook(() => useNpgSdk(hookArgs), { wrapper: StrictModeWrapper });
+
+    await waitFor(() => expect(hookArgs.onBuildError).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(hookArgs.onBuildError).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report the load error after unmount", async () => {
+    mockIntegrityUrl = "";
+
+    const { unmount } = renderHook(() => useNpgSdk(hookArgs));
+
+    await waitFor(() => expect(getNpgScript()).not.toBeNull());
+    const script = getNpgScript();
+    unmount();
+    act(() => {
+      script?.dispatchEvent(new Event("error"));
+    });
+
+    expect(hookArgs.onBuildError).not.toHaveBeenCalled();
+  });
+
+  it("reports the load error through the latest onBuildError callback", async () => {
+    mockIntegrityUrl = "";
+    const firstOnBuildError = jest.fn();
+    const latestOnBuildError = jest.fn();
+
+    const { rerender } = renderHook(
+      ({ onBuildError }) => useNpgSdk({ onBuildError }),
+      { initialProps: { onBuildError: firstOnBuildError } }
+    );
+
+    await waitFor(() => expect(getNpgScript()).not.toBeNull());
+    rerender({ onBuildError: latestOnBuildError });
+    act(() => {
+      getNpgScript()?.dispatchEvent(new Event("error"));
+    });
+
+    expect(firstOnBuildError).not.toHaveBeenCalled();
+    expect(latestOnBuildError).toHaveBeenCalledWith(ErrorReason.SDK_LOAD_ERROR);
   });
 });
