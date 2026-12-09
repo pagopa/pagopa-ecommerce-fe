@@ -11,7 +11,11 @@ import {
 import { ViewOutcomeEnum } from "../utils/api/transactions/types";
 import { ErrorReason, getMissingParamsReason } from "../models/errorReason";
 import PageContainer from "../components/PageContainer";
-import { getSessionItem, SessionItems } from "../utils/storage/sessionStorage";
+import {
+  getSessionItem,
+  removeSessionItem,
+  SessionItems,
+} from "../utils/storage/sessionStorage";
 import {
   getFragmentsOrSessionStorageValue,
   OutcomeErrorDetails,
@@ -44,14 +48,24 @@ export default function PaymentResponsePage() {
   );
   const config = getConfigOrThrow();
 
-  const redirectWithError = (reason: string) => {
+  const setErrorDetails = (reason: string) => {
     // eslint-disable-next-line functional/immutable-data
     errorDetailsRef.current = {
       reason,
       correlationId: getSessionItem(SessionItems.correlationId),
       rptId: getSessionItem(SessionItems.rptId),
     };
+  };
+
+  const redirectWithError = (reason: string) => {
+    setErrorDetails(reason);
     performRedirectToTouchpoint(ViewOutcomeEnum.GENERIC_ERROR);
+  };
+
+  const consumeStoredErrorReason = () => {
+    const storedReason = getSessionItem(SessionItems.errorReason);
+    removeSessionItem(SessionItems.errorReason);
+    return storedReason;
   };
 
   const performRedirectToTouchpoint = (
@@ -82,8 +96,13 @@ export default function PaymentResponsePage() {
   const getTransactionOutcome = (token: string) => {
     const manageResp = E.match(redirectWithError, (transactionInfo) => {
       const outcomeInfo = transactionInfo as TransactionOutcomeInfo;
+      const outcome = outcomeInfo.outcome.toString() as ViewOutcomeEnum;
+      const storedReason = consumeStoredErrorReason();
+      if (storedReason && outcome !== ViewOutcomeEnum.SUCCESS) {
+        setErrorDetails(storedReason);
+      }
       performRedirectToTouchpoint(
-        outcomeInfo.outcome.toString() as ViewOutcomeEnum,
+        outcome,
         outcomeInfo.totalAmount,
         outcomeInfo.fees
       );

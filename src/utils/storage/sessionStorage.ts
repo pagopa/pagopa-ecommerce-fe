@@ -9,6 +9,8 @@ export enum SessionItems {
   rptId = "rptId",
   amount = "amount",
   transactionId = "transactionId",
+  // error reason detected before the outcome page (e.g. NPG SDK not loaded)
+  errorReason = "errorReason",
 }
 
 export const getSessionItem = (item: SessionItems) => {
