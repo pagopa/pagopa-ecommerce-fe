@@ -155,18 +155,18 @@ export const redirectToClient = ({
         O.fold(
           () =>
             window.location.replace(
-              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#transactionId=${transactionId}&outcome=${outcome}${details}`
+              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#transactionId=${transactionId}&outcome=${outcome}`
             ),
           () =>
             window.location.replace(
-              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#transactionId=${transactionId}&outcome=${outcome}&totalAmount=${totalAmount}&fees=${fees}${details}`
+              `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#transactionId=${transactionId}&outcome=${outcome}&totalAmount=${totalAmount}&fees=${fees}`
             )
         )
       );
     // eslint-disable-next-line sonarjs/no-duplicated-branches
     default:
       return window.location.replace(
-        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}#outcome=${outcome}${details}`
+        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#outcome=${outcome}`
       );
   }
 };

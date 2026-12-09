@@ -8,10 +8,8 @@ import {
   ecommerceIOGetTransactionOutcomeInfo,
   ecommerceCHECKOUTGetTransactionOutcomeInfo,
 } from "../utils/api/transactions/getTransactionInfo";
-import {
-  TransactionOutcomeErrorReason,
-  ViewOutcomeEnum,
-} from "../utils/api/transactions/types";
+import { ViewOutcomeEnum } from "../utils/api/transactions/types";
+import { ErrorReason, getMissingParamsReason } from "../models/errorReason";
 import PageContainer from "../components/PageContainer";
 import { getSessionItem, SessionItems } from "../utils/storage/sessionStorage";
 import {
@@ -46,7 +44,7 @@ export default function PaymentResponsePage() {
   );
   const config = getConfigOrThrow();
 
-  const redirectWithError = (reason: TransactionOutcomeErrorReason) => {
+  const redirectWithError = (reason: string) => {
     // eslint-disable-next-line functional/immutable-data
     errorDetailsRef.current = {
       reason,
@@ -107,7 +105,7 @@ export default function PaymentResponsePage() {
           manageResp
         );
       }
-      redirectWithError(TransactionOutcomeErrorReason.UNKNOWN_CLIENT_ID);
+      redirectWithError(ErrorReason.UNKNOWN_CLIENT_ID);
     })();
   };
 
@@ -115,12 +113,15 @@ export default function PaymentResponsePage() {
     const maxRetriesReached =
       pollingConfig.counter.getValue() >= pollingConfig.retries - 1;
     if (maxRetriesReached) {
-      return redirectWithError(
-        TransactionOutcomeErrorReason.MAX_RETRIES_REACHED
-      );
+      return redirectWithError(ErrorReason.MAX_RETRIES_REACHED);
     }
-    if (!sessionToken || !clientId || !transactionId) {
-      return redirectWithError(TransactionOutcomeErrorReason.MISSING_PARAMS);
+    const missingParamsReason = getMissingParamsReason([
+      [sessionToken, ErrorReason.MISSING_SESSION_TOKEN],
+      [clientId, ErrorReason.MISSING_CLIENT_ID],
+      [transactionId, ErrorReason.MISSING_TRANSACTION_ID],
+    ]);
+    if (missingParamsReason) {
+      return redirectWithError(missingParamsReason);
     }
     getTransactionOutcome(sessionToken);
   }, [clientId, transactionId, sessionToken]);

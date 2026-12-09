@@ -63,10 +63,8 @@ jest.mock("../../utils/api/client", () => ({
 
 import { Millisecond } from "@pagopa/ts-commons/lib/units";
 import PaymentResponsePage from "../PaymentResponsePage";
-import {
-  TransactionOutcomeErrorReason,
-  ViewOutcomeEnum,
-} from "../../utils/api/transactions/types";
+import { ViewOutcomeEnum } from "../../utils/api/transactions/types";
+import { ErrorReason } from "../../models/errorReason";
 import { AmountEuroCents } from "../../../generated/definitions/payment-ecommerce-v2/AmountEuroCents";
 import { pollingConfig } from "../../utils/api/client";
 
@@ -99,11 +97,36 @@ describe("PaymentResponsePage", () => {
       transactionId: "",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.MISSING_PARAMS,
+        reason:
+          "MISSING_SESSION_TOKEN,MISSING_CLIENT_ID,MISSING_TRANSACTION_ID",
         correlationId: "X",
         rptId: "X",
       },
     });
+  });
+
+  it("reports only the params that are actually missing", () => {
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "IO",
+      transactionId: "tx1",
+      sessionToken: "",
+    });
+    (
+      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
+    ).mockReturnValue(undefined);
+
+    render(<PaymentResponsePage />);
+    expect(mockRedirect).toHaveBeenCalledWith({
+      clientId: "IO",
+      transactionId: "tx1",
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.MISSING_SESSION_TOKEN,
+        correlationId: undefined,
+        rptId: undefined,
+      },
+    });
+    expect(mockIOGet).not.toHaveBeenCalled();
   });
 
   it("calls IO-get + redirects to GENERIC_ERROR with reason when API yields Left", async () => {
@@ -116,9 +139,7 @@ describe("PaymentResponsePage", () => {
       require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
     ).mockReturnValue(null);
 
-    mockIOGet.mockResolvedValue(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK)
-    );
+    mockIOGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
     render(<PaymentResponsePage />);
 
     await act(async () => {});
@@ -129,7 +150,7 @@ describe("PaymentResponsePage", () => {
       transactionId: "tx1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK,
+        reason: ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK,
         correlationId: null,
         rptId: null,
       },
@@ -182,9 +203,7 @@ describe("PaymentResponsePage", () => {
       require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
     ).mockReturnValue(null);
 
-    mockCheckoutGet.mockResolvedValue(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR)
-    );
+    mockCheckoutGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
     render(<PaymentResponsePage />);
 
     await act(async () => {});
@@ -195,7 +214,7 @@ describe("PaymentResponsePage", () => {
       transactionId: "txC1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR,
+        reason: ErrorReason.OUTCOME_HTTP_ERROR,
         correlationId: null,
         rptId: null,
       },
@@ -258,7 +277,7 @@ describe("PaymentResponsePage", () => {
       transactionId: "tx1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.MAX_RETRIES_REACHED,
+        reason: ErrorReason.MAX_RETRIES_REACHED,
       },
     });
   });
@@ -283,7 +302,7 @@ describe("PaymentResponsePage", () => {
       transactionId: "tx1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.UNKNOWN_CLIENT_ID,
+        reason: ErrorReason.UNKNOWN_CLIENT_ID,
       },
     });
   });
@@ -319,9 +338,7 @@ describe("PaymentResponsePage", () => {
     ).mockImplementation((key: string) =>
       key === "correlationId" ? "corr-1" : key === "rptId" ? "rpt-1" : undefined
     );
-    mockIOGet.mockResolvedValue(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR)
-    );
+    mockIOGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
 
     render(<PaymentResponsePage />);
     await act(async () => {});
@@ -337,7 +354,7 @@ describe("PaymentResponsePage", () => {
       transactionId: "tx1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       errorDetails: {
-        reason: TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR,
+        reason: ErrorReason.OUTCOME_DECODE_ERROR,
         correlationId: "corr-1",
         rptId: "rpt-1",
       },

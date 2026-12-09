@@ -1,6 +1,6 @@
 import * as E from "fp-ts/Either";
 import { npgSessionsFields } from "../paymentMethodHelper";
-import { NpgErrorReason } from "../../../../models/npgModel";
+import { ErrorReason } from "../../../../models/errorReason";
 import { CreateSessionResponse } from "../../../../../generated/definitions/payment-ecommerce-v1/CreateSessionResponse";
 
 jest.mock("../../client", () => ({
@@ -84,7 +84,7 @@ describe("npgSessionsFields", () => {
     );
 
     const res = await npgSessionsFields();
-    expect(res).toEqual(E.left(NpgErrorReason.SESSION_HTTP_ERROR));
+    expect(res).toEqual(E.left(ErrorReason.SESSION_HTTP_ERROR));
   });
 
   test("returns Left(SESSION_DECODE_ERROR) when Left (typed error)", async () => {
@@ -93,7 +93,7 @@ describe("npgSessionsFields", () => {
     createSessionWebview.mockResolvedValue(mkLeft(new Error("decode error")));
 
     const res = await npgSessionsFields();
-    expect(res).toEqual(E.left(NpgErrorReason.SESSION_DECODE_ERROR));
+    expect(res).toEqual(E.left(ErrorReason.SESSION_DECODE_ERROR));
   });
 
   test("returns Left(SESSION_TIMEOUT_OR_NETWORK) when Promise.reject", async () => {
@@ -102,7 +102,7 @@ describe("npgSessionsFields", () => {
     createSessionWebview.mockRejectedValue(new Error("network down"));
 
     const res = await npgSessionsFields();
-    expect(res).toEqual(E.left(NpgErrorReason.SESSION_TIMEOUT_OR_NETWORK));
+    expect(res).toEqual(E.left(ErrorReason.SESSION_TIMEOUT_OR_NETWORK));
   });
 
   test("use empty strings if absent in sessionStorage (Right 200)", async () => {

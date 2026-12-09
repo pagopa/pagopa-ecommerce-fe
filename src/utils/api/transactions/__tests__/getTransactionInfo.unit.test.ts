@@ -7,7 +7,7 @@ import {
   ecommerceIOClientWithFinalStatusDecoderPollingV1,
   ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1,
 } from "../../client";
-import { TransactionOutcomeErrorReason } from "../types";
+import { ErrorReason } from "../../../../models/errorReason";
 
 jest.mock("../../client", () => ({
   ecommerceIOClientWithFinalStatusDecoderPollingV1: {
@@ -40,25 +40,19 @@ describe("ecommerceIOGetTransactionInfo", () => {
       E.right({ status: 404, value: mockResponse })
     );
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
   });
 
   it("returns Left(OUTCOME_DECODE_ERROR) when client returns Left", async () => {
     getTransactionOutcomes.mockResolvedValue(E.left([]));
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
   });
 
   it("returns Left(OUTCOME_TIMEOUT_OR_NETWORK) when client throws an error", async () => {
     getTransactionOutcomes.mockRejectedValue(new Error("network error"));
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
   });
 });
 
@@ -90,9 +84,7 @@ describe("ecommerceCHECKOUTGetTransaction", () => {
       "tx456",
       "token"
     );
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
   });
 
   it("returns Left(OUTCOME_DECODE_ERROR) when client returns Left", async () => {
@@ -101,9 +93,7 @@ describe("ecommerceCHECKOUTGetTransaction", () => {
       "tx456",
       "token"
     );
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
   });
 
   it("returns Left(OUTCOME_TIMEOUT_OR_NETWORK) when client throws an error", async () => {
@@ -112,8 +102,6 @@ describe("ecommerceCHECKOUTGetTransaction", () => {
       "tx456",
       "token"
     );
-    expect(result).toEqual(
-      E.left(TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK)
-    );
+    expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
   });
 });

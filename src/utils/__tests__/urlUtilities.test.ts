@@ -236,7 +236,7 @@ describe("redirectToClient", () => {
       );
     });
 
-    it("appends error details to CHECKOUT fragment (without totalAmount)", () => {
+    it("appends error details to CHECKOUT query string, not to the fragment (without totalAmount)", () => {
       jest.spyOn(Date.prototype, "getTime").mockReturnValue(1111);
       redirectToClient({
         clientId: "CHECKOUT",
@@ -245,11 +245,11 @@ describe("redirectToClient", () => {
         errorDetails,
       });
       expect(mockLocation.replace).toHaveBeenCalledWith(
-        "/co?t=1111#transactionId=tx2&outcome=1" + serializedDetails
+        "/co?t=1111" + serializedDetails + "#transactionId=tx2&outcome=1"
       );
     });
 
-    it("appends error details to CHECKOUT fragment (with totalAmount)", () => {
+    it("appends error details to CHECKOUT query string, not to the fragment (with totalAmount)", () => {
       jest.spyOn(Date.prototype, "getTime").mockReturnValue(2222);
       redirectToClient({
         clientId: "CHECKOUT",
@@ -260,12 +260,13 @@ describe("redirectToClient", () => {
         errorDetails,
       });
       expect(mockLocation.replace).toHaveBeenCalledWith(
-        "/co?t=2222#transactionId=tx3&outcome=1&totalAmount=100&fees=15" +
-          serializedDetails
+        "/co?t=2222" +
+          serializedDetails +
+          "#transactionId=tx3&outcome=1&totalAmount=100&fees=15"
       );
     });
 
-    it("appends error details to default client fragment", () => {
+    it("appends error details to default client query string, not to the fragment", () => {
       jest.spyOn(Date.prototype, "getTime").mockReturnValue(3333);
       redirectToClient({
         clientId: "UNKNOWN",
@@ -273,7 +274,7 @@ describe("redirectToClient", () => {
         errorDetails,
       });
       expect(mockLocation.replace).toHaveBeenCalledWith(
-        "/co?t=3333#outcome=1" + serializedDetails
+        "/co?t=3333" + serializedDetails + "#outcome=1"
       );
     });
 

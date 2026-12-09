@@ -10,7 +10,7 @@ import {
   SessionItems,
   setSessionItem,
 } from "../utils/storage/sessionStorage";
-import { NpgErrorReason } from "../models/npgModel";
+import { ErrorReason } from "../models/errorReason";
 import {
   getBase64Fragment,
   getFragments,
@@ -54,7 +54,7 @@ const GdiCheckPage = () => {
   const navigateToOutcome = () => navigate(outcomePath, { replace: true });
 
   // Sdk Callbacks
-  const onBuildError = (reason: NpgErrorReason) => {
+  const onBuildError = (reason: ErrorReason) => {
     redirectToClient({
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       transactionId,

@@ -7,12 +7,12 @@ import {
   ecommerceIOClientWithFinalStatusDecoderPollingV1,
 } from "../client";
 import { TransactionOutcomeInfo } from "../../../../generated/definitions/payment-ecommerce-webview-v1/TransactionOutcomeInfo";
-import { TransactionOutcomeErrorReason } from "./types";
+import { ErrorReason } from "../../../models/errorReason";
 
 export const ecommerceIOGetTransactionOutcomeInfo = (
   transactionId: string,
   token: string
-): Promise<E.Either<TransactionOutcomeErrorReason, TransactionOutcomeInfo>> =>
+): Promise<E.Either<ErrorReason, TransactionOutcomeInfo>> =>
   pipe(
     TE.tryCatch(
       () =>
@@ -22,22 +22,20 @@ export const ecommerceIOGetTransactionOutcomeInfo = (
             transactionId,
           }
         ),
-      () => TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
+      () => ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
     ),
-    TE.chainEitherKW(
-      E.mapLeft(() => TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR)
-    ),
+    TE.chainEitherKW(E.mapLeft(() => ErrorReason.OUTCOME_DECODE_ERROR)),
     TE.chain((res) =>
       res.status === 200
         ? TE.right(res.value)
-        : TE.left(TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR)
+        : TE.left(ErrorReason.OUTCOME_HTTP_ERROR)
     )
   )();
 
 export const ecommerceCHECKOUTGetTransactionOutcomeInfo = (
   transactionId: string,
   token: string
-): Promise<E.Either<TransactionOutcomeErrorReason, TransactionOutcomeInfo>> =>
+): Promise<E.Either<ErrorReason, TransactionOutcomeInfo>> =>
   pipe(
     TE.tryCatch(
       () =>
@@ -47,15 +45,13 @@ export const ecommerceCHECKOUTGetTransactionOutcomeInfo = (
             transactionId,
           }
         ),
-      () => TransactionOutcomeErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
+      () => ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
     ),
-    TE.chainEitherKW(
-      E.mapLeft(() => TransactionOutcomeErrorReason.OUTCOME_DECODE_ERROR)
-    ),
+    TE.chainEitherKW(E.mapLeft(() => ErrorReason.OUTCOME_DECODE_ERROR)),
     // eslint-disable-next-line sonarjs/no-identical-functions
     TE.chain((res) =>
       res.status === 200
         ? TE.right(res.value)
-        : TE.left(TransactionOutcomeErrorReason.OUTCOME_HTTP_ERROR)
+        : TE.left(ErrorReason.OUTCOME_HTTP_ERROR)
     )
   )();

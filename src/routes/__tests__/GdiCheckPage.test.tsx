@@ -59,7 +59,7 @@ import {
   EcommerceRoutes,
   ROUTE_FRAGMENT,
 } from "../../routes/models/routeModel";
-import { NpgErrorReason } from "../../models/npgModel";
+import { ErrorReason } from "../../models/errorReason";
 import { ViewOutcomeEnum } from "../../utils/api/transactions/types";
 import { redirectToClient } from "../../utils/urlUtilities";
 
@@ -102,7 +102,7 @@ describe("GdiCheckPage", () => {
     render(<GdiCheckPage />);
 
     act(() => {
-      capturedCfg.onBuildError(NpgErrorReason.SDK_CONFIRM_ERROR);
+      capturedCfg.onBuildError(ErrorReason.SDK_CONFIRM_ERROR);
     });
 
     expect(redirectToClient).toHaveBeenCalledWith({
@@ -110,7 +110,7 @@ describe("GdiCheckPage", () => {
       transactionId: "tx123",
       clientId: "IO",
       errorDetails: {
-        reason: NpgErrorReason.SDK_CONFIRM_ERROR,
+        reason: ErrorReason.SDK_CONFIRM_ERROR,
         correlationId: "corr-1",
         rptId: "rpt-1",
       },

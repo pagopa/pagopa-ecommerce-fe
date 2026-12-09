@@ -11,7 +11,8 @@ import {
 import "@testing-library/jest-dom";
 import * as E from "fp-ts/Either";
 import IframeCardForm from "../IframeCardForm";
-import { IdFields, NpgErrorReason } from "../../../../../models/npgModel";
+import { IdFields } from "../../../../../models/npgModel";
+import { ErrorReason } from "../../../../../models/errorReason";
 import { npgSessionsFields } from "../../../../../utils/api/methods/paymentMethodHelper";
 
 jest.mock("react-i18next", () => ({
@@ -250,7 +251,7 @@ describe("IframeCardForm", () => {
 
   it("if npgSessionsFields = Left ⇒ onError ⇒ redirect outcome=1 with reason", async () => {
     (npgSessionsFields as jest.Mock).mockResolvedValue(
-      E.left(NpgErrorReason.SESSION_HTTP_ERROR)
+      E.left(ErrorReason.SESSION_HTTP_ERROR)
     );
 
     render(<IframeCardForm />);
@@ -267,7 +268,7 @@ describe("IframeCardForm", () => {
     memoryStore.orderId = "stale-order";
     memoryStore.rptId = "77777777777302012387654312384";
     (npgSessionsFields as jest.Mock).mockResolvedValue(
-      E.left(NpgErrorReason.SESSION_TIMEOUT_OR_NETWORK)
+      E.left(ErrorReason.SESSION_TIMEOUT_OR_NETWORK)
     );
 
     render(<IframeCardForm />);
@@ -302,6 +303,47 @@ describe("IframeCardForm", () => {
       );
     });
   });
+
+  it.each([
+    [
+      "correlationId",
+      ["correlationId"],
+      "/done?outcome=1&reason=MISSING_CORRELATION_ID",
+    ],
+    [
+      "orderId",
+      ["orderId"],
+      "/done?outcome=1&reason=MISSING_ORDER_ID&correlationId=corr123",
+    ],
+    [
+      "both orderId and correlationId",
+      ["orderId", "correlationId"],
+      "/done?outcome=1&reason=MISSING_ORDER_ID%2CMISSING_CORRELATION_ID",
+    ],
+  ])(
+    "onReadyForPayment with missing %s redirects outcome=1 with the specific reason",
+    async (_label, missingKeys, expectedUrl) => {
+      (npgSessionsFields as jest.Mock).mockResolvedValue(
+        E.right(simpleSession)
+      );
+
+      render(<IframeCardForm />);
+
+      await waitFor(() => {
+        expect(memoryStore.correlationId).toBe("corr123");
+      });
+
+      // eslint-disable-next-line functional/immutable-data
+      missingKeys.forEach((k) => delete memoryStore[k]);
+      act(() => {
+        capturedCfg.onReadyForPayment();
+      });
+
+      await waitFor(() => {
+        expect(window.location.replace).toHaveBeenCalledWith(expectedUrl);
+      });
+    }
+  );
 
   it("if buildSdk throws an error ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
     (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
