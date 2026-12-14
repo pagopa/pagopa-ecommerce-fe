@@ -53,8 +53,17 @@ const GdiCheckPage = () => {
   }=${clientId}&${ROUTE_FRAGMENT.TRANSACTION_ID}=${transactionId}`;
   const navigateToOutcome = () => navigate(outcomePath, { replace: true });
 
+  // The SDK is used only for IO and checkout wallet payments: the other
+  // payments complete the GDI check through the iframe and the timeout
+  const isSdkRequired =
+    clientId === CLIENT_TYPE.IO || isCheckoutWalletPayment === "true";
+
   // Sdk Callbacks
   const onBuildError = (reason: ErrorReason) => {
+    // an unused SDK that fails to load must not turn the payment into a KO
+    if (reason === ErrorReason.SDK_LOAD_ERROR && !isSdkRequired) {
+      return;
+    }
     redirectToClient({
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       transactionId,
@@ -80,7 +89,7 @@ const GdiCheckPage = () => {
 
   useEffect(() => {
     if (
-      (clientId === CLIENT_TYPE.IO || isCheckoutWalletPayment === "true") &&
+      isSdkRequired &&
       sdkReady &&
       decodedGdiIframeUrl &&
       transactionId &&

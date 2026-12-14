@@ -116,4 +116,79 @@ describe("GdiCheckPage", () => {
       },
     });
   });
+
+  describe("SDK_LOAD_ERROR", () => {
+    const renderWith = (fragments: Record<string, string>) => {
+      // eslint-disable-next-line functional/no-let
+      let capturedCfg: any;
+      mockGetFragments.mockReturnValue(fragments);
+      jest
+        .spyOn(require("../../hooks/useNpgSdk"), "useNpgSdk")
+        .mockImplementation((cfg: any) => {
+          capturedCfg = cfg;
+          return { buildSdk, sdkReady: false };
+        });
+      render(<GdiCheckPage />);
+      act(() => {
+        capturedCfg.onBuildError(ErrorReason.SDK_LOAD_ERROR);
+      });
+    };
+
+    afterEach(() => {
+      mockGetFragments.mockReturnValue({
+        sessionToken: "tok123",
+        clientId: "IO",
+        transactionId: "tx123",
+      });
+    });
+
+    it("redirects with SDK_LOAD_ERROR for IO payments", () => {
+      renderWith({ sessionToken: "tok", clientId: "IO", transactionId: "tx1" });
+      expect(redirectToClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: ViewOutcomeEnum.GENERIC_ERROR,
+          clientId: "IO",
+          errorDetails: expect.objectContaining({
+            reason: ErrorReason.SDK_LOAD_ERROR,
+          }),
+        })
+      );
+    });
+
+    it("redirects with SDK_LOAD_ERROR for checkout wallet payments", () => {
+      renderWith({
+        sessionToken: "tok",
+        clientId: "CHECKOUT",
+        transactionId: "tx2",
+        isCheckoutWalletPayment: "true",
+      });
+      expect(redirectToClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientId: "CHECKOUT",
+          errorDetails: expect.objectContaining({
+            reason: ErrorReason.SDK_LOAD_ERROR,
+          }),
+        })
+      );
+    });
+
+    it("is ignored for checkout payments that do not use the SDK", () => {
+      jest.useFakeTimers();
+      renderWith({
+        sessionToken: "tok",
+        clientId: "CHECKOUT",
+        transactionId: "tx3",
+      });
+      expect(redirectToClient).not.toHaveBeenCalled();
+      // the GDI check still completes through the timeout
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        `/${EcommerceRoutes.ESITO}#${ROUTE_FRAGMENT.CLIENT_ID}=CHECKOUT&${ROUTE_FRAGMENT.TRANSACTION_ID}=tx3`,
+        { replace: true }
+      );
+      jest.useRealTimers();
+    });
+  });
 });

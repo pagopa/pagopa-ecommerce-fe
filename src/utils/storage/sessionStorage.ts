@@ -33,7 +33,11 @@ export function setSessionItem(name: SessionItems, item: string) {
 }
 
 export const removeSessionItem = (name: SessionItems) => {
-  sessionStorage.removeItem(name);
+  try {
+    sessionStorage.removeItem(name);
+  } catch (e) {
+    // storage not available (e.g. blocked by the browser): nothing to remove
+  }
 };
 
 export const clearStorage = () => {
