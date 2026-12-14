@@ -1,4 +1,5 @@
 import * as E from "fp-ts/Either";
+import { MaxRetries } from "@pagopa/ts-commons/lib/tasks";
 import {
   ecommerceIOGetTransactionOutcomeInfo,
   ecommerceCHECKOUTGetTransactionOutcomeInfo,
@@ -54,6 +55,12 @@ describe("ecommerceIOGetTransactionInfo", () => {
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
     expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
   });
+
+  it("returns Left(MAX_RETRIES_REACHED) when polling exhausts its retries", async () => {
+    getTransactionOutcomes.mockRejectedValue(MaxRetries);
+    const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
+    expect(result).toEqual(E.left(ErrorReason.MAX_RETRIES_REACHED));
+  });
 });
 
 describe("ecommerceCHECKOUTGetTransaction", () => {
@@ -103,5 +110,14 @@ describe("ecommerceCHECKOUTGetTransaction", () => {
       "token"
     );
     expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
+  });
+
+  it("returns Left(MAX_RETRIES_REACHED) when polling exhausts its retries", async () => {
+    getTransactionOutcomes.mockRejectedValue(MaxRetries);
+    const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
+      "tx456",
+      "token"
+    );
+    expect(result).toEqual(E.left(ErrorReason.MAX_RETRIES_REACHED));
   });
 });

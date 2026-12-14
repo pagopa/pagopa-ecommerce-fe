@@ -198,7 +198,11 @@ describe("redirectToClient", () => {
 
   it("defaults to CHECKOUT on unknown clientId", () => {
     jest.spyOn(Date.prototype, "getTime").mockReturnValue(9999);
-    redirectToClient({ clientId: "UNKNOWN", outcome: ViewOutcomeEnum.TIMEOUT });
+    redirectToClient({
+      clientId: "UNKNOWN",
+      transactionId: "tx0",
+      outcome: ViewOutcomeEnum.TIMEOUT,
+    });
     expect(mockLocation.replace).toHaveBeenCalledWith(
       "/co?t=9999#outcome=" + ViewOutcomeEnum.TIMEOUT
     );
@@ -275,6 +279,43 @@ describe("redirectToClient", () => {
       });
       expect(mockLocation.replace).toHaveBeenCalledWith(
         "/co?t=3333" + serializedDetails + "#outcome=1"
+      );
+    });
+
+    it("adds transactionId to default client query string (not in fragment)", () => {
+      jest.spyOn(Date.prototype, "getTime").mockReturnValue(4444);
+      redirectToClient({
+        clientId: "UNKNOWN",
+        transactionId: "tx5",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenCalledWith(
+        "/co?t=4444" + serializedDetails + "&transactionId=tx5#outcome=1"
+      );
+    });
+
+    it("does not add transactionId to IO and CHECKOUT query string (already in path/fragment)", () => {
+      jest.spyOn(Date.prototype, "getTime").mockReturnValue(5555);
+      redirectToClient({
+        clientId: "IO",
+        transactionId: "tx6",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      redirectToClient({
+        clientId: "CHECKOUT",
+        transactionId: "tx6",
+        outcome: ViewOutcomeEnum.GENERIC_ERROR,
+        errorDetails,
+      });
+      expect(mockLocation.replace).toHaveBeenNthCalledWith(
+        1,
+        "/io/tx6/outcomes?outcome=1" + serializedDetails
+      );
+      expect(mockLocation.replace).toHaveBeenNthCalledWith(
+        2,
+        "/co?t=5555" + serializedDetails + "#transactionId=tx6&outcome=1"
       );
     });
 

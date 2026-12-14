@@ -1,6 +1,7 @@
 import * as E from "fp-ts/Either";
 import * as TE from "fp-ts/TaskEither";
 import { pipe } from "fp-ts/function";
+import { MaxRetries } from "@pagopa/ts-commons/lib/tasks";
 
 import {
   ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1,
@@ -8,6 +9,11 @@ import {
 } from "../client";
 import { TransactionOutcomeInfo } from "../../../../generated/definitions/payment-ecommerce-webview-v1/TransactionOutcomeInfo";
 import { ErrorReason } from "../../../models/errorReason";
+
+const toOutcomeFetchError = (e: unknown): ErrorReason =>
+  e === MaxRetries
+    ? ErrorReason.MAX_RETRIES_REACHED
+    : ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK;
 
 export const ecommerceIOGetTransactionOutcomeInfo = (
   transactionId: string,
@@ -22,7 +28,7 @@ export const ecommerceIOGetTransactionOutcomeInfo = (
             transactionId,
           }
         ),
-      () => ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
+      toOutcomeFetchError
     ),
     TE.chainEitherKW(E.mapLeft(() => ErrorReason.OUTCOME_DECODE_ERROR)),
     TE.chain((res) =>
@@ -45,7 +51,7 @@ export const ecommerceCHECKOUTGetTransactionOutcomeInfo = (
             transactionId,
           }
         ),
-      () => ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK
+      toOutcomeFetchError
     ),
     TE.chainEitherKW(E.mapLeft(() => ErrorReason.OUTCOME_DECODE_ERROR)),
     // eslint-disable-next-line sonarjs/no-identical-functions

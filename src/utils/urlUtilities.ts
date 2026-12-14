@@ -110,6 +110,7 @@ export interface OutcomeErrorDetails {
   reason: string;
   correlationId?: string;
   rptId?: string;
+  transactionId?: string;
 }
 
 const errorDetailsToParam = (details?: OutcomeErrorDetails): string => {
@@ -117,7 +118,11 @@ const errorDetailsToParam = (details?: OutcomeErrorDetails): string => {
     return "";
   }
   const qp = new URLSearchParams();
-  Object.entries(details).forEach(([k, v]) => v && qp.append(k, v));
+  Object.entries(details).forEach(([k, v]) => {
+    if (v) {
+      qp.append(k, v);
+    }
+  });
   const serialized = qp.toString();
   return serialized ? `&${serialized}` : "";
 };
@@ -166,7 +171,9 @@ export const redirectToClient = ({
     // eslint-disable-next-line sonarjs/no-duplicated-branches
     default:
       return window.location.replace(
-        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${details}#outcome=${outcome}`
+        `${CHECKOUT_CLIENT_REDIRECT_OUTCOME_PATH}?t=${now}${errorDetailsToParam(
+          errorDetails && { ...errorDetails, transactionId }
+        )}#outcome=${outcome}`
       );
   }
 };
