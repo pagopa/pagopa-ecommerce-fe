@@ -26,10 +26,14 @@ export const getSessionItem = (item: SessionItems) => {
 };
 
 export function setSessionItem(name: SessionItems, item: string) {
-  sessionStorage.setItem(
-    name,
-    typeof item === "string" ? item : JSON.stringify(item)
-  );
+  try {
+    sessionStorage.setItem(
+      name,
+      typeof item === "string" ? item : JSON.stringify(item)
+    );
+  } catch (e) {
+    // storage not available (e.g. blocked by the browser): the value is not saved
+  }
 }
 
 export const removeSessionItem = (name: SessionItems) => {

@@ -27,6 +27,18 @@ describe("sessionStorage utilities", () => {
       setSessionItem(SessionItems.sessionToken, "hello");
       expect(sessionStorage.getItem(SessionItems.sessionToken)).toBe("hello");
     });
+
+    it("does not throw when storage access is blocked", () => {
+      const spy = jest
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(() => {
+          throw new DOMException("blocked", "SecurityError");
+        });
+      expect(() =>
+        setSessionItem(SessionItems.sessionToken, "hello")
+      ).not.toThrow();
+      spy.mockRestore();
+    });
   });
 
   describe("removeSessionItem", () => {
