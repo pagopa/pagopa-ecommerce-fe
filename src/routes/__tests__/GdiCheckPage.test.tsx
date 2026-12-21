@@ -180,7 +180,6 @@ describe("GdiCheckPage", () => {
         transactionId: "tx3",
       });
       expect(redirectToClient).not.toHaveBeenCalled();
-      // the GDI check still completes through the timeout
       act(() => {
         jest.advanceTimersByTime(100);
       });

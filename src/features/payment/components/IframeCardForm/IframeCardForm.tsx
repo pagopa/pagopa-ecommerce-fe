@@ -86,8 +86,8 @@ export default function IframeCardForm() {
 
   const onReadyForPayment = React.useCallback(() => {
     clearNavigationEvents();
-    const orderId = getSessionItem(SessionItems.orderId);
-    const correlationId = getSessionItem(SessionItems.correlationId);
+    const orderId = form?.orderId;
+    const correlationId = form?.correlationId;
     if (orderId && correlationId) {
       onSuccess(orderId, correlationId);
     } else {
@@ -99,7 +99,7 @@ export default function IframeCardForm() {
       console.log(`Order data not valid: ${reason}`);
       onError(reason);
     }
-  }, [onError, onSuccess]);
+  }, [form, onError, onSuccess]);
 
   const onPaymentRedirect = React.useCallback(
     (_: string) => {
