@@ -5,9 +5,9 @@
 */
 
 import React from "react";
-import { render, act } from "@testing-library/react";
+import { render, act, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import * as O from "fp-ts/Option";
+import * as E from "fp-ts/Either";
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -35,7 +35,11 @@ jest.mock("../../utils/urlUtilities", () => ({
 }));
 
 jest.mock("../../utils/storage/sessionStorage", () => ({
-  SessionItems: { sessionToken: "sessionToken" },
+  SessionItems: {
+    sessionToken: "sessionToken",
+    correlationId: "correlationId",
+    rptId: "rptId",
+  },
   getSessionItem: jest.fn(),
 }));
 
@@ -60,6 +64,7 @@ jest.mock("../../utils/api/client", () => ({
 import { Millisecond } from "@pagopa/ts-commons/lib/units";
 import PaymentResponsePage from "../PaymentResponsePage";
 import { ViewOutcomeEnum } from "../../utils/api/transactions/types";
+import { ErrorReason } from "../../models/errorReason";
 import { AmountEuroCents } from "../../../generated/definitions/payment-ecommerce-v2/AmountEuroCents";
 import { pollingConfig } from "../../utils/api/client";
 
@@ -91,10 +96,40 @@ describe("PaymentResponsePage", () => {
       clientId: "",
       transactionId: "",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason:
+          "MISSING_SESSION_TOKEN,MISSING_CLIENT_ID,MISSING_TRANSACTION_ID",
+        correlationId: "X",
+        rptId: "X",
+      },
     });
   });
 
-  it("calls IO-get + redirects to GENERIC_ERROR when API yields none", async () => {
+  it("reports only the params that are actually missing", () => {
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "IO",
+      transactionId: "tx1",
+      sessionToken: "",
+    });
+    (
+      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
+    ).mockReturnValue(undefined);
+
+    render(<PaymentResponsePage />);
+    expect(mockRedirect).toHaveBeenCalledWith({
+      clientId: "IO",
+      transactionId: "tx1",
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.MISSING_SESSION_TOKEN,
+        correlationId: undefined,
+        rptId: undefined,
+      },
+    });
+    expect(mockIOGet).not.toHaveBeenCalled();
+  });
+
+  it("calls IO-get + redirects to GENERIC_ERROR with reason when API yields Left", async () => {
     mockGetFragmentsOrSessionStorageValue.mockReturnValue({
       clientId: "IO",
       transactionId: "tx1",
@@ -104,7 +139,7 @@ describe("PaymentResponsePage", () => {
       require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
     ).mockReturnValue(null);
 
-    mockIOGet.mockResolvedValue(O.none);
+    mockIOGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
     render(<PaymentResponsePage />);
 
     await act(async () => {});
@@ -114,6 +149,11 @@ describe("PaymentResponsePage", () => {
       clientId: "IO",
       transactionId: "tx1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK,
+        correlationId: null,
+        rptId: null,
+      },
     });
     expect(pollingConfig.counter.reset).toHaveBeenCalled();
   });
@@ -131,7 +171,7 @@ describe("PaymentResponsePage", () => {
     ).mockReturnValue("tok42");
 
     mockIOGet.mockResolvedValue(
-      O.some({
+      E.right({
         outcome: 0,
         totalAmount: 12000 as AmountEuroCents,
         fees: 15 as AmountEuroCents,
@@ -153,7 +193,7 @@ describe("PaymentResponsePage", () => {
     expect(pollingConfig.counter.reset).toHaveBeenCalled();
   });
 
-  it("calls CHECKOUT-get + redirects to GENERIC_ERROR when API yields none (CHECKOUT)", async () => {
+  it("calls CHECKOUT-get + redirects to GENERIC_ERROR with reason when API yields Left (CHECKOUT)", async () => {
     mockGetFragmentsOrSessionStorageValue.mockReturnValue({
       clientId: "CHECKOUT",
       transactionId: "txC1",
@@ -163,7 +203,7 @@ describe("PaymentResponsePage", () => {
       require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
     ).mockReturnValue(null);
 
-    mockCheckoutGet.mockResolvedValue(O.none);
+    mockCheckoutGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
     render(<PaymentResponsePage />);
 
     await act(async () => {});
@@ -173,6 +213,11 @@ describe("PaymentResponsePage", () => {
       clientId: "CHECKOUT",
       transactionId: "txC1",
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.OUTCOME_HTTP_ERROR,
+        correlationId: null,
+        rptId: null,
+      },
     });
     expect(pollingConfig.counter.reset).toHaveBeenCalled();
   });
@@ -190,7 +235,7 @@ describe("PaymentResponsePage", () => {
     ).mockReturnValue(null);
 
     mockCheckoutGet.mockResolvedValue(
-      O.some({
+      E.right({
         outcome: 0,
         totalAmount: 12000 as AmountEuroCents,
         fees: 15 as AmountEuroCents,
@@ -212,5 +257,112 @@ describe("PaymentResponsePage", () => {
 
     jest.useRealTimers();
     expect(pollingConfig.counter.reset).toHaveBeenCalled();
+  });
+  it("redirects with MAX_RETRIES_REACHED when polling counter is exhausted", () => {
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "IO",
+      transactionId: "tx1",
+      sessionToken: "tok1",
+    });
+    (
+      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
+    ).mockReturnValue(undefined);
+    (pollingConfig.counter.getValue as jest.Mock).mockReturnValue(1);
+
+    render(<PaymentResponsePage />);
+
+    expect(mockIOGet).not.toHaveBeenCalled();
+    expect(mockRedirect).toHaveBeenCalledWith({
+      clientId: "IO",
+      transactionId: "tx1",
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.MAX_RETRIES_REACHED,
+      },
+    });
+  });
+
+  it("redirects with UNKNOWN_CLIENT_ID when clientId is neither IO nor CHECKOUT", async () => {
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "OTHER",
+      transactionId: "tx1",
+      sessionToken: "tok1",
+    });
+    (
+      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
+    ).mockReturnValue(undefined);
+
+    render(<PaymentResponsePage />);
+    await act(async () => {});
+
+    expect(mockIOGet).not.toHaveBeenCalled();
+    expect(mockCheckoutGet).not.toHaveBeenCalled();
+    expect(mockRedirect).toHaveBeenCalledWith({
+      clientId: "OTHER",
+      transactionId: "tx1",
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.UNKNOWN_CLIENT_ID,
+      },
+    });
+  });
+
+  it("does not add errorDetails when the KO outcome comes from the backend", async () => {
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "IO",
+      transactionId: "tx1",
+      sessionToken: "tok1",
+    });
+    mockIOGet.mockResolvedValue(E.right({ outcome: 2 }));
+
+    render(<PaymentResponsePage />);
+    await act(async () => {});
+
+    expect(mockRedirect).toHaveBeenCalledTimes(1);
+    expect(mockRedirect.mock.calls[0][0].outcome).toBe(
+      ViewOutcomeEnum.AUTH_ERROR
+    );
+    expect(mockRedirect.mock.calls[0][0].errorDetails).toBeUndefined();
+  });
+
+  it("keeps errorDetails on the second redirect done by the continue to IO button", async () => {
+    jest.useFakeTimers();
+
+    mockGetFragmentsOrSessionStorageValue.mockReturnValue({
+      clientId: "IO",
+      transactionId: "tx1",
+      sessionToken: "tok1",
+    });
+    (
+      require("../../utils/storage/sessionStorage").getSessionItem as jest.Mock
+    ).mockImplementation((key: string) =>
+      key === "correlationId" ? "corr-1" : key === "rptId" ? "rpt-1" : undefined
+    );
+    mockIOGet.mockResolvedValue(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
+
+    render(<PaymentResponsePage />);
+    await act(async () => {});
+
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+
+    fireEvent.click(document.getElementById("continueToIOBtn") as HTMLElement);
+
+    const expectedCall = {
+      clientId: "IO",
+      transactionId: "tx1",
+      outcome: ViewOutcomeEnum.GENERIC_ERROR,
+      errorDetails: {
+        reason: ErrorReason.OUTCOME_DECODE_ERROR,
+        correlationId: "corr-1",
+        rptId: "rpt-1",
+      },
+    };
+    expect(mockRedirect).toHaveBeenCalledTimes(2);
+    expect(mockRedirect).toHaveBeenNthCalledWith(1, expectedCall);
+    expect(mockRedirect).toHaveBeenNthCalledWith(2, expectedCall);
+
+    jest.useRealTimers();
   });
 });
