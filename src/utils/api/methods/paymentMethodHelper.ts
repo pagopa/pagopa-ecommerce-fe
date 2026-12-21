@@ -1,13 +1,13 @@
 import * as E from "fp-ts/Either";
-import { flow, pipe } from "fp-ts/lib/function";
-import * as O from "fp-ts/Option";
+import { pipe } from "fp-ts/lib/function";
 import * as TE from "fp-ts/TaskEither";
+import { ErrorReason } from "../../../models/errorReason";
 import { CreateSessionResponse } from "../../../../generated/definitions/payment-ecommerce-webview-v1/CreateSessionResponse";
 import { ecommerceIOClientV1 } from "../client";
 import { SessionItems } from "../../storage/sessionStorage";
 
 export const npgSessionsFields = async (): Promise<
-  O.Option<CreateSessionResponse>
+  E.Either<ErrorReason, CreateSessionResponse>
 > =>
   pipe(
     TE.tryCatch(
@@ -23,21 +23,12 @@ export const npgSessionsFields = async (): Promise<
           id: paymentMethodId,
         });
       },
-      () => E.toError
+      () => ErrorReason.SESSION_TIMEOUT_OR_NETWORK
     ),
-    TE.match(
-      () => O.none,
-      flow(
-        E.match(
-          () => O.none,
-          (responseType) => {
-            if (responseType.status === 200) {
-              return O.some(responseType.value);
-            } else {
-              return O.none;
-            }
-          }
-        )
-      )
+    TE.chainEitherKW(E.mapLeft(() => ErrorReason.SESSION_DECODE_ERROR)),
+    TE.chainW((res) =>
+      res.status === 200
+        ? TE.right(res.value)
+        : TE.left(ErrorReason.SESSION_HTTP_ERROR)
     )
   )();
