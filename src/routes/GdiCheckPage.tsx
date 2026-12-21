@@ -5,12 +5,7 @@ import { ViewOutcomeEnum } from "../utils/api/transactions/types";
 import CheckoutLoader from "../components/CheckoutLoader";
 import PageContainer from "../components/PageContainer";
 import { useNpgSdk } from "../hooks/useNpgSdk";
-import {
-  getSessionItem,
-  SessionItems,
-  setSessionItem,
-} from "../utils/storage/sessionStorage";
-import { ErrorReason } from "../models/errorReason";
+import { SessionItems, setSessionItem } from "../utils/storage/sessionStorage";
 import {
   getBase64Fragment,
   getFragments,
@@ -53,26 +48,12 @@ const GdiCheckPage = () => {
   }=${clientId}&${ROUTE_FRAGMENT.TRANSACTION_ID}=${transactionId}`;
   const navigateToOutcome = () => navigate(outcomePath, { replace: true });
 
-  // The SDK is used only for IO and checkout wallet payments: the other
-  // payments complete the GDI check through the iframe and the timeout
-  const isSdkRequired =
-    clientId === CLIENT_TYPE.IO || isCheckoutWalletPayment === "true";
-
   // Sdk Callbacks
-  const onBuildError = (reason: ErrorReason) => {
-    // an unused SDK that fails to load must not turn the payment into a KO
-    if (reason === ErrorReason.SDK_LOAD_ERROR && !isSdkRequired) {
-      return;
-    }
+  const onBuildError = () => {
     redirectToClient({
       outcome: ViewOutcomeEnum.GENERIC_ERROR,
       transactionId,
       clientId,
-      errorDetails: {
-        reason,
-        correlationId: getSessionItem(SessionItems.correlationId),
-        rptId: getSessionItem(SessionItems.rptId),
-      },
     });
   };
 
@@ -89,7 +70,7 @@ const GdiCheckPage = () => {
 
   useEffect(() => {
     if (
-      isSdkRequired &&
+      (clientId === CLIENT_TYPE.IO || isCheckoutWalletPayment === "true") &&
       sdkReady &&
       decodedGdiIframeUrl &&
       transactionId &&

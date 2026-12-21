@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { FieldId, FieldStatus } from "../models/npgModel";
-import { ErrorReason } from "../models/errorReason";
+import { useEffect, useState } from "react";
+import { FieldId, FieldStatus } from "models/npgModel";
 import { getConfigOrThrow } from "../utils/config/config";
 import createBuildConfig from "../utils/buildConfig";
 
@@ -9,7 +8,7 @@ export type SdkBuild = {
   onReadyForPayment?: () => void;
   onPaymentComplete?: () => void;
   onPaymentRedirect?: (urlRedirect: string) => void;
-  onBuildError: (reason: ErrorReason) => void;
+  onBuildError: () => void;
   onAllFieldsLoaded?: () => void;
 };
 
@@ -41,12 +40,9 @@ export const useNpgSdk = ({
   onAllFieldsLoaded = () => null,
 }: SdkBuild) => {
   const [sdkReady, setSdkReady] = useState(false);
-  // SDK cannot be used (hash not fetched, load or SRI error): flagged here and
-  // reported through onBuildError(SDK_LOAD_ERROR), like any other SDK failure
+  // SDK cannot be used (hash not fetched, load or SRI error). No Build exists
+  // to report it through onBuildError, so the caller decides how to exit
   const [sdkError, setSdkError] = useState(false);
-  const onBuildErrorRef = useRef(onBuildError);
-  // eslint-disable-next-line functional/immutable-data
-  onBuildErrorRef.current = onBuildError;
 
   const createBuild = (): typeof Build => {
     try {
@@ -61,7 +57,7 @@ export const useNpgSdk = ({
         })
       );
     } catch (_e) {
-      onBuildError(ErrorReason.SDK_BUILD_ERROR);
+      onBuildError();
     }
   };
 
@@ -70,14 +66,6 @@ export const useNpgSdk = ({
     // otherwise the SDK is evaluated twice and redeclares its globals.
     // eslint-disable-next-line functional/no-let
     let cancelled = false;
-
-    const reportLoadError = () => {
-      if (!cancelled) {
-        setSdkError(true);
-        onBuildErrorRef.current(ErrorReason.SDK_LOAD_ERROR);
-      }
-    };
-
     /**
      * NPG SDK loader, with two modes selected by ECOMMERCE_NPG_SDK_INTEGRITY_URL
      * (same semantics as checkout-fe):
@@ -85,8 +73,7 @@ export const useNpgSdk = ({
      * - set: fetch the published hash and load the SDK with `integrity` +
      *   `crossorigin="anonymous"` (the SDK is self-hosted on the platform CDN,
      *   cross-origin, so SRI needs CORS). Fail closed: no hash, no SDK, because
-     *   a payment must never run with an unvalidated SDK; `sdkError` is set
-     *   and onBuildError(SDK_LOAD_ERROR) is called.
+     *   a payment must never run with an unvalidated SDK; `sdkError` is set.
      * - empty: load the SDK from Nexi with no integrity (Nexi publishes no hash
      *   and sends no CORS). To disable SRI: blank the integrity URL, restore the
      *   Nexi SDK URL and redeploy.
@@ -97,7 +84,7 @@ export const useNpgSdk = ({
       npgScriptEl.setAttribute("type", "text/javascript");
       npgScriptEl.setAttribute("charset", "UTF-8");
       npgScriptEl.addEventListener("load", () => setSdkReady(true));
-      npgScriptEl.addEventListener("error", reportLoadError);
+      npgScriptEl.addEventListener("error", () => setSdkError(true));
       return npgScriptEl;
     };
 
@@ -140,7 +127,7 @@ export const useNpgSdk = ({
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error("Failed to load NPG SDK with integrity:", error);
-        reportLoadError();
+        setSdkError(true);
       }
     };
 

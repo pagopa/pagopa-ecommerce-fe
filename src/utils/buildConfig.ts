@@ -5,14 +5,13 @@ import {
   NpgFlowState,
   NpgFlowStateEvtData,
 } from "../models/npgModel";
-import { ErrorReason } from "../models/errorReason";
 
 interface BuildConfig {
   onChange: (field: FieldId, fieldStatus: FieldStatus) => void;
   onReadyForPayment: () => void;
   onPaymentComplete: () => void;
   onPaymentRedirect: (urlRedirect: string) => void;
-  onBuildError: (reason: ErrorReason) => void;
+  onBuildError: () => void;
   onAllFieldsLoaded: () => void;
 }
 
@@ -63,7 +62,7 @@ export default (buildConfig: BuildConfig) => {
       //   HF0002 –temporary unavailability of the service
       //   HF0003 -session expired–the payment experience shall be restarted from the post orders/build
       //   HF0007 –internal error–if the issue persists the payment has to be restarted
-      onBuildError(ErrorReason.SDK_CONFIRM_ERROR);
+      onBuildError();
     },
     onBuildFlowStateChange(
       npgFlowStateEvtData: NpgFlowStateEvtData,
@@ -90,7 +89,7 @@ export default (buildConfig: BuildConfig) => {
           void onPaymentRedirect(npgFlowStateEvtData.data.url);
           break;
         default:
-          onBuildError(ErrorReason.SDK_UNEXPECTED_FLOW_STATE);
+          onBuildError();
       }
     },
     onAllFieldsLoaded() {
