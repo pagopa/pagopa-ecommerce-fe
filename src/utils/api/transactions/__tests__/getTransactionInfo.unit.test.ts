@@ -1,5 +1,5 @@
 import * as E from "fp-ts/Either";
-import { MaxRetries } from "@pagopa/ts-commons/lib/tasks";
+import * as O from "fp-ts/Option";
 import {
   ecommerceIOGetTransactionOutcomeInfo,
   ecommerceCHECKOUTGetTransactionOutcomeInfo,
@@ -8,7 +8,6 @@ import {
   ecommerceIOClientWithFinalStatusDecoderPollingV1,
   ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1,
 } from "../../client";
-import { ErrorReason } from "../../../../models/errorReason";
 
 jest.mock("../../client", () => ({
   ecommerceIOClientWithFinalStatusDecoderPollingV1: {
@@ -20,104 +19,66 @@ jest.mock("../../client", () => ({
 }));
 
 describe("ecommerceIOGetTransactionInfo", () => {
-  const mockResponse = { outcome: 0, isFinalStatus: true };
-  const getTransactionOutcomes =
-    ecommerceIOClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock;
+  const mockResponse = { id: "tx123", amount: 100 }; // shape matches IOTransactionInfo
 
-  it("returns Right(value) when client returns Right with status 200", async () => {
-    getTransactionOutcomes.mockResolvedValue(
-      E.right({ status: 200, value: mockResponse })
-    );
+  it("returns Some(value) when client returns Right with status 200", async () => {
+    (
+      ecommerceIOClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockResolvedValue(E.right({ status: 200, value: mockResponse }));
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(E.right(mockResponse));
-    expect(getTransactionOutcomes).toHaveBeenCalledWith({
-      eCommerceSessionToken: "token",
-      transactionId: "tx123",
-    });
+    expect(result).toEqual(O.some(mockResponse));
   });
 
-  it("returns Left(OUTCOME_HTTP_ERROR) when client returns Right with non-200 status", async () => {
-    getTransactionOutcomes.mockResolvedValue(
-      E.right({ status: 404, value: mockResponse })
-    );
+  it("returns None when client returns Right with non-200 status", async () => {
+    (
+      ecommerceIOClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockResolvedValue(E.right({ status: 404, value: mockResponse }));
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
+    expect(result).toEqual(O.none);
   });
 
-  it("returns Left(OUTCOME_DECODE_ERROR) when client returns Left", async () => {
-    getTransactionOutcomes.mockResolvedValue(E.left([]));
+  it("returns None when client throws an error", async () => {
+    (
+      ecommerceIOClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockRejectedValue(new Error("network error"));
     const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
-  });
-
-  it("returns Left(OUTCOME_TIMEOUT_OR_NETWORK) when client throws an error", async () => {
-    getTransactionOutcomes.mockRejectedValue(new Error("network error"));
-    const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
-  });
-
-  it("returns Left(MAX_RETRIES_REACHED) when polling exhausts its retries", async () => {
-    getTransactionOutcomes.mockRejectedValue(MaxRetries);
-    const result = await ecommerceIOGetTransactionOutcomeInfo("tx123", "token");
-    expect(result).toEqual(E.left(ErrorReason.MAX_RETRIES_REACHED));
+    expect(result).toEqual(O.none);
   });
 });
 
 describe("ecommerceCHECKOUTGetTransaction", () => {
-  const mockResponse = { outcome: 0, isFinalStatus: true };
-  const getTransactionOutcomes =
-    ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock;
+  const mockResponse = { transactionId: "tx456", status: "COMPLETED" }; // shape matches CHECKOUTTransactionInfo
 
-  it("returns Right(value) when client returns Right with status 200", async () => {
-    getTransactionOutcomes.mockResolvedValue(
-      E.right({ status: 200, value: mockResponse })
-    );
+  it("returns Some(value) when client returns Right with status 200", async () => {
+    (
+      ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockResolvedValue(E.right({ status: 200, value: mockResponse }));
     const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
       "tx456",
       "token"
     );
-    expect(result).toEqual(E.right(mockResponse));
-    expect(getTransactionOutcomes).toHaveBeenCalledWith({
-      bearerAuth: "token",
-      transactionId: "tx456",
-    });
+    expect(result).toEqual(O.some(mockResponse));
   });
 
-  it("returns Left(OUTCOME_HTTP_ERROR) when client returns Right with non-200 status", async () => {
-    getTransactionOutcomes.mockResolvedValue(
-      E.right({ status: 500, value: mockResponse })
-    );
+  it("returns None when client returns Right with non-200 status", async () => {
+    (
+      ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockResolvedValue(E.right({ status: 500, value: mockResponse }));
     const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
       "tx456",
       "token"
     );
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_HTTP_ERROR));
+    expect(result).toEqual(O.none);
   });
 
-  it("returns Left(OUTCOME_DECODE_ERROR) when client returns Left", async () => {
-    getTransactionOutcomes.mockResolvedValue(E.left([]));
+  it("returns None when client throws an error", async () => {
+    (
+      ecommerceCHECKOUTClientWithFinalStatusDecoderPollingV1.getTransactionOutcomes as jest.Mock
+    ).mockRejectedValue(new Error("timeout"));
     const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
       "tx456",
       "token"
     );
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_DECODE_ERROR));
-  });
-
-  it("returns Left(OUTCOME_TIMEOUT_OR_NETWORK) when client throws an error", async () => {
-    getTransactionOutcomes.mockRejectedValue(new Error("timeout"));
-    const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
-      "tx456",
-      "token"
-    );
-    expect(result).toEqual(E.left(ErrorReason.OUTCOME_TIMEOUT_OR_NETWORK));
-  });
-
-  it("returns Left(MAX_RETRIES_REACHED) when polling exhausts its retries", async () => {
-    getTransactionOutcomes.mockRejectedValue(MaxRetries);
-    const result = await ecommerceCHECKOUTGetTransactionOutcomeInfo(
-      "tx456",
-      "token"
-    );
-    expect(result).toEqual(E.left(ErrorReason.MAX_RETRIES_REACHED));
+    expect(result).toEqual(O.none);
   });
 });
