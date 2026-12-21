@@ -1,6 +1,6 @@
 {
   "name": "pagopa-ecommerce-fe",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "scripts": {
     "type-check": "tsc",
     "generate": "npm-run-all generate:*",
