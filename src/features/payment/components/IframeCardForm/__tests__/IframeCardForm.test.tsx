@@ -307,43 +307,66 @@ describe("IframeCardForm", () => {
   it.each([
     [
       "correlationId",
-      ["correlationId"],
+      { correlationId: "" },
       "/done?outcome=1&reason=MISSING_CORRELATION_ID",
     ],
     [
       "orderId",
-      ["orderId"],
+      { orderId: "" },
       "/done?outcome=1&reason=MISSING_ORDER_ID&correlationId=corr123",
     ],
     [
       "both orderId and correlationId",
-      ["orderId", "correlationId"],
+      { orderId: "", correlationId: "" },
       "/done?outcome=1&reason=MISSING_ORDER_ID%2CMISSING_CORRELATION_ID",
     ],
   ])(
-    "onReadyForPayment with missing %s redirects outcome=1 with the specific reason",
-    async (_label, missingKeys, expectedUrl) => {
+    "onReadyForPayment with %s missing in the session response redirects outcome=1 with the specific reason",
+    async (_label, missingData, expectedUrl) => {
       (npgSessionsFields as jest.Mock).mockResolvedValue(
-        E.right(simpleSession)
+        E.right({ ...simpleSession, ...missingData })
       );
 
       render(<IframeCardForm />);
 
       await waitFor(() => {
-        expect(memoryStore.correlationId).toBe("corr123");
+        expect(buildSdkMock).toHaveBeenCalled();
       });
 
-      // eslint-disable-next-line functional/immutable-data
-      missingKeys.forEach((k) => delete memoryStore[k]);
       act(() => {
         capturedCfg.onReadyForPayment();
       });
 
-      await waitFor(() => {
-        expect(window.location.replace).toHaveBeenCalledWith(expectedUrl);
-      });
+      expect(window.location.replace).toHaveBeenCalledWith(expectedUrl);
     }
   );
+
+  it("onReadyForPayment redirects outcome=0 even if sessionStorage has been cleared", async () => {
+    (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
+    // The SDK keeps the callbacks received when it is built, not the latest ones
+    // eslint-disable-next-line functional/no-let
+    let builtCfg: any;
+    buildSdkMock.mockImplementationOnce(() => {
+      builtCfg = capturedCfg;
+      return { confirmData: jest.fn() };
+    });
+
+    render(<IframeCardForm />);
+
+    await waitFor(() => {
+      expect(builtCfg).toBeDefined();
+    });
+
+    Object.keys(memoryStore).forEach((k) => delete memoryStore[k]);
+    act(() => {
+      builtCfg.onReadyForPayment();
+    });
+
+    expect(window.location.replace).toHaveBeenCalledTimes(1);
+    expect(window.location.replace).toHaveBeenCalledWith(
+      "/done?outcome=0&orderId=order123&correlationId=corr123"
+    );
+  });
 
   it("if buildSdk throws an error ⇒ onBuildError ⇒ onError ⇒ redirect outcome=1", async () => {
     (npgSessionsFields as jest.Mock).mockResolvedValue(E.right(simpleSession));
